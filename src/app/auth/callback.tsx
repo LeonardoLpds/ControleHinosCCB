@@ -1,0 +1,34 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import * as Linking from 'expo-linking';
+import { supabase } from '@/lib/supabase';
+
+export default function AuthCallback() {
+  const url = Linking.useURL();
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!url || !supabase) return;
+    const parsed = Linking.parse(url);
+    const params = new URLSearchParams(parsed.path?.includes('#') ? parsed.path.split('#')[1] : '');
+    const fragment = url.includes('#') ? url.slice(url.indexOf('#') + 1) : '';
+    const tokens = new URLSearchParams(fragment);
+    const accessToken = tokens.get('access_token') ?? params.get('access_token') ?? parsed.queryParams?.access_token;
+    const refreshToken = tokens.get('refresh_token') ?? params.get('refresh_token') ?? parsed.queryParams?.refresh_token;
+    const code = parsed.queryParams?.code;
+    const complete = code && typeof code === 'string'
+      ? supabase.auth.exchangeCodeForSession(code)
+      : typeof accessToken === 'string' && typeof refreshToken === 'string'
+        ? supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+        : Promise.resolve({ error: new Error('O link de confirmação não contém uma sessão válida.') });
+    void complete.then(({ error: authError }) => {
+      if (authError) setError(authError.message);
+      else router.replace('/');
+    }).catch((authError: unknown) => setError(authError instanceof Error ? authError.message : 'Não foi possível concluir o acesso.'));
+  }, [url]);
+
+  return <View style={styles.container}>{error ? <Text style={styles.text}>{error}</Text> : <><ActivityIndicator color="#235a45" /><Text style={styles.text}>Confirmando acesso…</Text></>}</View>;
+}
+
+const styles = StyleSheet.create({ container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 14, backgroundColor: '#f7f7f2' }, text: { color: '#183d30', fontSize: 16, textAlign: 'center' } });

@@ -1,56 +1,23 @@
-# Welcome to your Expo app 👋
+# Controle de Hinos CCB
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplicativo Expo Router para registrar, compartilhar e consultar Hinos e Corinhos executados em Cultos. O piloto atende Android e web instalável (PWA), com Supabase Auth, Postgres/RLS e Realtime.
 
-## Get started
+## Início rápido
 
-1. Install dependencies
+1. Copie `.env.example` para `.env` e preencha `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` com valores do projeto de desenvolvimento. Nunca use a chave `service_role` no app.
+2. Instale dependências com `npm ci`.
+3. Inicie Android com `npx expo start` e a tecla `a`; inicie web com `npx expo start --web`. Para testar e-mail/callback num Android instalado, use o profile EAS `development`, que mantém um esquema de link estável.
+4. Configure o backend local com Docker e Supabase CLI: `npx supabase start`, `npx supabase db reset`, `npx supabase test db`.
 
-   ```bash
-   npm install
-   ```
+As migrations e testes estão em `supabase/`. Os passos para preparar Supabase local/remoto, validar Android/PWA, instalar a PWA e executar o piloto estão em [docs/PILOT.md](docs/PILOT.md).
 
-2. Start the app
+## Verificação
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm test
+npm run typecheck
+npx expo lint
+npm run web:export
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+O workflow do GitHub também executa testes RLS com uma instância Supabase descartável. O app suporta Android e web; iOS, sincronização offline, métricas e remoção física ficam fora do piloto.

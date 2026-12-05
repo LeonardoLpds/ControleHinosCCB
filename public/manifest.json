@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Controle de Hinos CCB",
+  "short_name": "Hinos CCB",
+  "description": "Registro compartilhado de hinos executados nos cultos.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f7f2",
+  "theme_color": "#235a45",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

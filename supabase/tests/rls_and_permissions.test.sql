@@ -1,0 +1,85 @@
+begin;
+select plan(34);
+select has_table('public', 'congregations', 'congregations table exists');
+select has_table('public', 'memberships', 'single membership table exists');
+select has_table('public', 'performances', 'performances table exists');
+select has_table('public', 'audit_log', 'soft-delete audit table exists');
+
+insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
+values
+  ('10000000-0000-0000-0000-000000000001','authenticated','authenticated','one@example.test','',now(),now(),now()),
+  ('20000000-0000-0000-0000-000000000002','authenticated','authenticated','two@example.test','',now(),now(),now()),
+  ('40000000-0000-0000-0000-000000000004','authenticated','authenticated','four@example.test','',now(),now(),now()),
+  ('60000000-0000-0000-0000-000000000006','authenticated','authenticated','six@example.test','',now(),now(),now());
+insert into auth.users (id, aud, role, email, encrypted_password, is_anonymous, created_at, updated_at)
+values
+  ('30000000-0000-0000-0000-000000000003','authenticated','authenticated',null,'',true,now(),now()),
+  ('50000000-0000-0000-0000-000000000005','authenticated','authenticated',null,'',true,now(),now()),
+  ('70000000-0000-0000-0000-000000000007','authenticated','authenticated',null,'',true,now(),now());
+insert into public.congregations (id, name, city) values
+  ('a0000000-0000-0000-0000-000000000001','Comum Um','São Paulo'),
+  ('b0000000-0000-0000-0000-000000000002','Comum Dois','Campinas');
+insert into public.memberships (user_id, congregation_id, role) values
+  ('10000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000001','read'),
+  ('20000000-0000-0000-0000-000000000002','b0000000-0000-0000-0000-000000000002','admin'),
+  ('40000000-0000-0000-0000-000000000004','a0000000-0000-0000-0000-000000000001','admin');
+insert into public.services (id, congregation_id, service_date, service_type, created_by) values
+  ('c0000000-0000-0000-0000-000000000003','b0000000-0000-0000-0000-000000000002',current_date,'official','20000000-0000-0000-0000-000000000002');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',true);
+select is((select count(*)::integer from public.services),0,'member cannot read another congregation service');
+select throws_ok(
+  $$ select public.append_performance(current_date,'official','hymn',12,'silence','30000000-0000-0000-0000-000000000003') $$,
+  'P0001','write_access_required','read-only member cannot append an execution'
+);
+select throws_ok($$ select * from public.list_members() $$,'P0001','admin_required','read-only member cannot inspect admin identity status');
+select throws_ok(
+  $$ insert into public.services(congregation_id,service_date,service_type,created_by) values('a0000000-0000-0000-0000-000000000001',current_date,'official','10000000-0000-0000-0000-000000000001') $$,
+  '42501','permission denied for table services','clients cannot bypass recording RPCs with direct inserts'
+);
+select lives_ok($$ select public.request_writing_access() $$,'read member can submit a writing request');
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000004',true);
+select lives_ok($$ select public.review_write_request((select id from public.write_requests where user_id='10000000-0000-0000-0000-000000000001'),true) $$,'admin can approve a request in their congregation');
+select is((select identity_confirmed from public.list_members() where user_id='10000000-0000-0000-0000-000000000001'),true,'admin can identify confirmed admin transfer candidates');
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',true);
+select is(public.current_role()::text,'write','approved member now has writing role');
+select is(
+  (select id::text from public.append_performance(current_date,'official','hymn',12,'silence','30000000-0000-0000-0000-000000000003')),
+  (select id::text from public.append_performance(current_date,'official','hymn',12,'silence','30000000-0000-0000-0000-000000000003')),
+  'retry with the same idempotency key returns the same execution'
+);
+select lives_ok($$ select public.append_performance(current_date,'official','hymn',12,'hymn_1','30000000-0000-0000-0000-000000000006') $$,'a repeated hymn with a new submission creates another execution');
+select is((select count(*)::integer from public.performances),2,'distinct submissions keep separate ordered records');
+select is((select array_agg(ordinal order by ordinal) from public.performances),array[1,2],'append operations assign a monotonic order');
+select lives_ok($$ select public.remove_performance((select id from public.performances where idempotency_key='30000000-0000-0000-0000-000000000003')) $$,'writer can logically remove an execution');
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000004',true);
+select lives_ok($$ select public.restore_performance((select id from public.performances where idempotency_key='30000000-0000-0000-0000-000000000003')) $$,'admin can restore an execution');
+select is((select count(*)::integer from public.audit_log where entity_type='performance'),2,'execution removal and restoration remain in audit history');
+select set_config('request.jwt.claim.sub','50000000-0000-0000-0000-000000000005',true);
+select lives_ok($$ select public.join_congregation('a0000000-0000-0000-0000-000000000001','Reader') $$,'anonymous participant can join with read access');
+select is(public.current_role()::text,'read','direct congregation join receives read role');
+select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000002',true);
+create temporary table invitation_code_test(code text);
+select lives_ok($$ insert into invitation_code_test select public.issue_invitation('write') $$,'admin can issue a single-use invitation');
+select set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000003',true);
+select lives_ok($$ select public.redeem_invitation((select code from invitation_code_test),'Invitee') $$,'invite can be redeemed once');
+select is(public.current_role()::text,'write','redeemed invitation grants its assigned role');
+select throws_ok($$ select public.redeem_invitation((select code from invitation_code_test),'Invitee') $$,'P0001','invalid_or_used_invitation','reused invitation is rejected');
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000004',true);
+select lives_ok($$ select public.set_service_removed((select id from public.services where congregation_id='a0000000-0000-0000-0000-000000000001'),false) $$,'admin can logically remove a service');
+select lives_ok($$ select public.set_service_removed((select id from public.services where congregation_id='a0000000-0000-0000-0000-000000000001'),true) $$,'admin can restore a service');
+select is((select count(*)::integer from public.audit_log where entity_type='service'),2,'service removal and restoration remain in audit history');
+select is((select count(*)::integer from public.audit_log where actor_id='40000000-0000-0000-0000-000000000004'),3,'audit history preserves the acting admin');
+select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000002',true);
+select throws_ok($$ select public.set_service_removed((select id from public.services where congregation_id='a0000000-0000-0000-0000-000000000001'),false) $$,'P0001','service_not_found','another congregation admin cannot mutate this service');
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000004',true);
+select throws_ok($$ select public.leave_congregation() $$,'P0001','transfer_last_confirmed_admin_first','last confirmed admin cannot leave without transfer');
+create temporary table created_congregation_test(id uuid);
+select set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000006',true);
+select lives_ok($$ insert into created_congregation_test select public.create_congregation('Congregação E2E','São Paulo','Owner') $$,'confirmed email user can create the first congregation');
+select is((select m.role::text from public.memberships m join created_congregation_test c on c.id=m.congregation_id),'admin','creator receives the first admin role');
+select set_config('request.jwt.claim.sub','70000000-0000-0000-0000-000000000007',true);
+select throws_ok($$ select public.create_congregation('Anonymous','Campinas','Guest') $$,'P0001','confirmed_identity_required','anonymous user cannot create a congregation');
+select * from finish();
+rollback;
