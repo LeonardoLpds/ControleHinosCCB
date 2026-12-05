@@ -18,6 +18,8 @@ npm test
 npm run typecheck
 npx expo lint
 npm run web:export
+npx playwright install chromium
+npm run verify:local-e2e
 ```
 
-O workflow do GitHub também executa testes RLS com uma instância Supabase descartável. O app suporta Android e web; iOS, sincronização offline, métricas e remoção física ficam fora do piloto.
+O workflow do GitHub roda uma aplicação web real contra Supabase local para retry após resposta perdida e gravações concorrentes, além dos testes pgTAP de isolamento e autorização. A matriz automatizada e os passos manuais que ainda dependem de domínio, projeto Supabase, assinatura EAS ou aparelhos reais estão em [docs/PILOT.md](docs/PILOT.md). O app suporta Android e web; iOS, sincronização offline, métricas e remoção física ficam fora do piloto.

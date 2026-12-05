@@ -5,6 +5,8 @@ import * as Linking from 'expo-linking';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { parseSong, positionLabels, positions, serviceLabels, serviceTypes } from '@/lib/domain';
 import type { Position, ServiceType } from '@/lib/domain';
+import { createPerformanceSubmission, invokePerformanceSubmission } from '@/lib/performance-submission';
+import type { PerformanceSubmission } from '@/lib/performance-submission';
 
 type Membership = { congregation_id: string; role: 'read' | 'write' | 'admin'; display_name: string };
 type Congregation = { id: string; name: string; city: string };
@@ -40,7 +42,7 @@ export default function HomeScreen() {
   const [serviceType, setServiceType] = useState<ServiceType>('official');
   const [position, setPosition] = useState<Position>('silence');
   const [songInput, setSongInput] = useState('');
-  const [draft, setDraft] = useState<{ value: string; key: string } | null>(null);
+  const [draft, setDraft] = useState<PerformanceSubmission | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -135,22 +137,21 @@ export default function HomeScreen() {
     setMessage('Comum Congregação criada.');
     await load();
   }
-  async function appendSong(value: string, idempotencyKey = newKey()) {
-    const parsed = parseSong(value);
-    if (!parsed) { setMessage('Use um Hino de 1 a 480 ou Corinho no formato C1 a C6.'); return false; }
+  async function appendSong(submission: PerformanceSubmission) {
+    if (!parseSong(submission.value)) { setMessage('Use um Hino de 1 a 480 ou Corinho no formato C1 a C6.'); return false; }
     if (!supabase) return false;
     setBusy(true); setMessage('');
     try {
-      const { error } = await supabase.rpc('append_performance', { target_date: serviceDate, target_type: serviceType, song_kind: parsed.kind, song_number: parsed.number, liturgical_position: position, submission_id: idempotencyKey });
+      const { error } = await invokePerformanceSubmission(submission, (args) => supabase!.rpc('append_performance', args));
       if (error) throw error;
     } catch (error) {
-      setBusy(false); setDraft({ value, key: idempotencyKey });
+      setBusy(false); setDraft(submission);
       setMessage(`Falha ao salvar. O rascunho foi mantido: ${error instanceof Error ? error.message : 'erro de conexão'}`);
       return false;
     }
     setBusy(false);
     setSongInput(''); setDraft(null);
-    const nextIndex = Math.min(positions.indexOf(position) + 1, positions.length - 1);
+    const nextIndex = Math.min(positions.indexOf(submission.position) + 1, positions.length - 1);
     setPosition(positions[nextIndex]); setMessage('Execução registrada.'); await load(); return true;
   }
   async function saveCorrection(item: Performance) {
@@ -192,12 +193,13 @@ export default function HomeScreen() {
         {role === 'read' ? <Button label="Solicitar acesso de escrita" testID="request-writing-access" onPress={() => void run(() => supabase!.rpc('request_writing_access'), 'Solicitação enviada ao Admin.')} /> : null}
       </Card>
       {canWrite ? <Card title="Registrar Execução">
-        <Field label="Data (AAAA-MM-DD)" value={serviceDate} onChangeText={setServiceDate} />
-        <PickerRow values={serviceTypes.map((value) => [value, serviceLabels[value]] as const)} selected={serviceType} onSelect={(value) => setServiceType(value as ServiceType)} />
-        <PickerRow values={positions.map((value) => [value, positionLabels[value]] as const)} selected={position} onSelect={(value) => setPosition(value as Position)} />
-        <Field label="Hino (ex.: 12) ou Corinho (ex.: C3)" testID="song-input" value={songInput} onChangeText={setSongInput} autoCapitalize="characters" />
-        <Button label={editing ? 'Salvar correção' : currentService ? 'Confirmar Execução' : 'Criar Culto e confirmar'} testID="submit-performance" onPress={() => { const item = performances.find((row) => row.id === editing); if (item) void saveCorrection(item); else void appendSong(songInput); }} />
-        {draft ? <Button label="Tentar novamente" testID="retry-performance" secondary onPress={() => void appendSong(draft.value, draft.key)} /> : null}
+        <Field label="Data (AAAA-MM-DD)" testID="service-date" value={serviceDate} onChangeText={setServiceDate} />
+        <PickerRow testIDPrefix="service-type" values={serviceTypes.map((value) => [value, serviceLabels[value]] as const)} selected={serviceType} onSelect={(value) => setServiceType(value as ServiceType)} />
+        <PickerRow testIDPrefix="position" values={positions.map((value) => [value, positionLabels[value]] as const)} selected={position} onSelect={(value) => setPosition(value as Position)} />
+        <Field label="Hino (ex.: 12) ou Corinho (ex.: C3)" testID="song-input" value={songInput} onChangeText={setSongInput} autoCapitalize="characters" editable={!draft} />
+        {draft ? <Text style={styles.message}>Rascunho pendente: {draft.value} · {serviceLabels[draft.serviceType]} em {draft.serviceDate} · {positionLabels[draft.position]}</Text> : null}
+        {!draft ? <Button label={editing ? 'Salvar correção' : currentService ? 'Confirmar Execução' : 'Criar Culto e confirmar'} testID="submit-performance" onPress={() => { const item = performances.find((row) => row.id === editing); if (item) void saveCorrection(item); else void appendSong(createPerformanceSubmission(songInput, newKey(), { serviceDate, serviceType, position })); }} /> : null}
+        {draft ? <Button label="Tentar novamente" testID="retry-performance" secondary onPress={() => void appendSong(draft)} /> : null}
       </Card> : null}
       {role === 'admin' ? <Card title="Administração">
         <PickerRow values={([['read', 'Leitura'], ['write', 'Escrita']] as const)} selected={inviteRole} onSelect={(value) => setInviteRole(value as 'read' | 'write')} />
@@ -207,8 +209,8 @@ export default function HomeScreen() {
         {members.filter((member) => member.user_id !== session.user.id).map((member) => <View key={member.user_id} style={styles.row}><Text style={styles.body}>{member.display_name} · {member.role}{member.identity_confirmed ? ' · identidade confirmada' : ''}</Text><Button label={member.role === 'admin' ? 'Transferir admin para escrita' : member.role === 'write' ? 'Mudar para leitura' : 'Promover a admin'} secondary onPress={() => void run(() => supabase!.rpc('set_member_role', { target_user: member.user_id, new_role: member.role === 'admin' ? 'write' : member.role === 'write' ? 'read' : 'admin' }), 'Papel atualizado.')} /><Button label="Remover membro" secondary onPress={() => void run(() => supabase!.rpc('remove_member', { target_user: member.user_id }), 'Membro removido.')} /></View>)}
       </Card> : null}
       <Card title="Histórico">
-        <Field label="Consultar data" value={serviceDate} onChangeText={setServiceDate} />
-        <PickerRow values={serviceTypes.map((value) => [value, serviceLabels[value]] as const)} selected={serviceType} onSelect={(value) => setServiceType(value as ServiceType)} />
+        <Field label="Consultar data" testID="history-date" value={serviceDate} onChangeText={setServiceDate} />
+        <PickerRow testIDPrefix="history-service-type" values={serviceTypes.map((value) => [value, serviceLabels[value]] as const)} selected={serviceType} onSelect={(value) => setServiceType(value as ServiceType)} />
         {services.filter((service) => service.service_date === serviceDate && service.service_type === serviceType).map((service) => <View key={service.id} style={styles.service}>
           <Text style={styles.serviceTitle}>{serviceLabels[service.service_type]}{service.removed_at ? ' · removido' : ''}</Text>
           {performances.filter((item) => item.service_id === service.id && item.removed_at === null).map((item) => <View key={item.id} style={styles.historyRow}><Text style={styles.body}>{item.ordinal}. {item.kind === 'chorus' ? 'C' : ''}{item.number} · {positionLabels[item.position]}</Text>{canWrite && !service.removed_at ? <><Button label="Corrigir" secondary onPress={() => { setEditing(item.id); setSongInput(`${item.kind === 'chorus' ? 'C' : ''}${item.number}`); setPosition(item.position); setServiceType(service.service_type); setServiceDate(service.service_date); }} /><Button label="Remover" secondary onPress={() => void run(() => supabase!.rpc('remove_performance', { target_id: item.id }), 'Execução removida.')} /></> : null}</View>)}
@@ -226,6 +228,6 @@ function Heading({ children }: { children: React.ReactNode }) { return <Text sty
 function Card({ title, children }: { title: string; children: React.ReactNode }) { return <View style={styles.card}><Text style={styles.cardTitle}>{title}</Text>{children}</View>; }
 function Field(props: React.ComponentProps<typeof TextInput> & { label: string }) { const { label, ...input } = props; return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput {...input} style={styles.input} placeholderTextColor="#748078" /></View>; }
 function Button({ label, onPress, secondary = false, testID }: { label: string; onPress: () => void; secondary?: boolean; testID?: string }) { return <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={[styles.button, secondary && styles.buttonSecondary]}><Text style={[styles.buttonText, secondary && styles.buttonSecondaryText]}>{label}</Text></Pressable>; }
-function PickerRow({ values, selected, onSelect }: { values: readonly (readonly [string, string])[]; selected: string; onSelect: (value: string) => void }) { return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.picker}>{values.map(([value, label]) => <Pressable key={value} onPress={() => onSelect(value)} style={[styles.chip, selected === value && styles.chipSelected]}><Text style={[styles.chipText, selected === value && styles.chipTextSelected]}>{label}</Text></Pressable>)}</ScrollView>; }
+function PickerRow({ values, selected, onSelect, testIDPrefix }: { values: readonly (readonly [string, string])[]; selected: string; onSelect: (value: string) => void; testIDPrefix?: string }) { return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.picker}>{values.map(([value, label]) => <Pressable key={value} testID={testIDPrefix ? `${testIDPrefix}-${value}` : undefined} onPress={() => onSelect(value)} style={[styles.chip, selected === value && styles.chipSelected]}><Text style={[styles.chipText, selected === value && styles.chipTextSelected]}>{label}</Text></Pressable>)}</ScrollView>; }
 
 const styles = StyleSheet.create({ page: { flexGrow: 1, backgroundColor: '#f7f7f2', padding: 20, paddingTop: 44 }, content: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 12 }, heading: { color: '#183d30', fontSize: 30, fontWeight: '800' }, caption: { color: '#64736a', fontSize: 14, marginBottom: 4 }, body: { color: '#27352e', fontSize: 15, lineHeight: 22 }, message: { color: '#183d30', padding: 12, backgroundColor: '#e1eee5', borderRadius: 10 }, card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#e0e5de', padding: 16, gap: 12 }, cardTitle: { color: '#183d30', fontSize: 18, fontWeight: '700' }, field: { gap: 6 }, label: { color: '#55655b', fontSize: 13, fontWeight: '600' }, input: { backgroundColor: '#f8faf7', borderWidth: 1, borderColor: '#d7dfd6', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: '#18231d', fontSize: 16 }, button: { minHeight: 46, borderRadius: 11, backgroundColor: '#235a45', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10 }, buttonSecondary: { backgroundColor: '#edf3ee', borderWidth: 1, borderColor: '#d2dfd4' }, buttonText: { color: '#fff', fontSize: 14, fontWeight: '700', textAlign: 'center' }, buttonSecondaryText: { color: '#235a45' }, picker: { flexGrow: 0 }, chip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 20, borderWidth: 1, borderColor: '#ccd8ce', marginRight: 7 }, chipSelected: { backgroundColor: '#235a45', borderColor: '#235a45' }, chipText: { color: '#30483b', fontSize: 13 }, chipTextSelected: { color: '#fff' }, row: { gap: 8, borderTopWidth: 1, borderTopColor: '#e8ece7', paddingTop: 10 }, service: { borderTopWidth: 1, borderTopColor: '#e6ebe5', paddingTop: 10, gap: 8 }, serviceTitle: { color: '#235a45', fontWeight: '700', fontSize: 16 }, historyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }, code: { fontSize: 16, letterSpacing: 1, padding: 12, backgroundColor: '#f3f6f2', color: '#183d30' } });

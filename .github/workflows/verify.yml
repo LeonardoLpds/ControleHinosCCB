@@ -19,13 +19,17 @@ jobs:
       - run: npm run typecheck
       - run: npx expo lint
       - run: npm run web:export
-  database:
+  local-pilot-e2e:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - uses: supabase/setup-cli@v1
         with:
           version: latest
-      - run: supabase start -x studio,imgproxy > /dev/null
-      - run: supabase db reset
-      - run: supabase test db
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify:local-e2e
