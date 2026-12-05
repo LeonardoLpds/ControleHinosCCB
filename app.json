@@ -13,7 +13,7 @@
     "android": {
       "package": "com.leonardolpds.controlehinosccb",
       "adaptiveIcon": {
-      "backgroundColor": "#235A45",
+        "backgroundColor": "#235A45",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
@@ -34,13 +34,19 @@
           "image": "./assets/images/icon.png",
           "imageWidth": 120
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
     "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
         "projectId": "70dda921-061d-41a0-95c6-099abcd997aa"
       }
