@@ -161,7 +161,7 @@ export default function HomeScreen() {
     setEditing(null); setSongInput('');
   }
 
-  if (!isSupabaseConfigured || !supabase) return <Page><Heading>Controle de Hinos</Heading><Text style={styles.body}>Configure um projeto Supabase e as variáveis EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_ANON_KEY para iniciar. A chave pública anon é apropriada para o cliente com RLS; nunca use service_role.</Text><Text style={styles.caption}>Consulte docs/PILOT.md para migrations e validação local.</Text></Page>;
+  if (!isSupabaseConfigured || !supabase) return <Page><Heading>Controle de Hinos</Heading><Text style={styles.body}>Configure um projeto Supabase e as variáveis EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (ou a chave anon legada EXPO_PUBLIC_SUPABASE_ANON_KEY) para iniciar. As chaves publishable e anon são públicas e apropriadas para o cliente com RLS; nunca use service_role.</Text><Text style={styles.caption}>Consulte docs/PILOT.md para migrations e validação local.</Text></Page>;
 
   return <Page>
     <Heading>Controle de Hinos</Heading>

@@ -1,0 +1,55 @@
+name: Build Android pilot
+
+# Manual only: starts a cloud EAS build for the `pilot` profile and returns.
+# It never runs on push or pull_request, never submits to a store and never
+# publishes an update.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-android-pilot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: pilot
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The checked-out commit must carry the EAS project link in app config.
+      # `expo config` is the same resolver EAS uses, so this check is reliable
+      # for both static app.json and a dynamic app.config.*.
+      - name: Check EAS project link in app config
+        run: |
+          npx expo config --json > "$RUNNER_TEMP/app-config.json"
+          node -e '
+            const cfg = require(process.env.RUNNER_TEMP + "/app-config.json");
+            const projectId = cfg.extra && cfg.extra.eas && cfg.extra.eas.projectId;
+            if (!cfg.owner || !projectId) {
+              console.error("This commit has no EAS project link (owner and extra.eas.projectId) in app config.");
+              console.error("Publish that config on main before dispatching this workflow; EXPO_TOKEN alone is not enough.");
+              process.exit(1);
+            }
+          '
+
+      # eas-cli is not a project dependency, so it is fetched and pinned here.
+      # 28.1.1 satisfies the `>= 16.0.1` minimum in eas.json and supports Node 22.
+      # --no-wait only queues the remote build; the job does not wait for it.
+      - name: Queue EAS Android pilot build
+        run: npx --yes eas-cli@28.1.1 build --platform android --profile pilot --non-interactive --no-wait
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
