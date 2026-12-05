@@ -39,6 +39,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "70dda921-061d-41a0-95c6-099abcd997aa"
+      }
+    },
+    "owner": "leonardolpdss-team"
   }
 }
