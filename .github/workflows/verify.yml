@@ -38,7 +38,7 @@ jobs:
       - run: npm ci
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - run: npx playwright install --with-deps chromium
       - run: npm run verify:local-e2e
 
