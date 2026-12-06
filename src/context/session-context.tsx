@@ -9,6 +9,7 @@ import type { Position, ServiceType } from '@/lib/domain';
 import { invokePerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
 import type { Role } from '@/lib/rbac';
+import { normalizeEmail } from '@/lib/email-validation';
 
 export type Membership = { congregation_id: string; role: Role; display_name: string };
 export type MembershipWithCongregation = Membership & { congregationName: string | null };
@@ -38,7 +39,7 @@ type SessionContextValue = {
   sendEmailLink: (email: string, displayName: string) => Promise<boolean>;
   linkEmail: (email: string) => Promise<boolean>;
   discover: (query: string, city: string) => Promise<Congregation[]>;
-  createCongregation: (name: string, city: string, memberName: string) => Promise<boolean>;
+  createCongregation: (name: string, city: string | null, memberName: string, memberEmail: string) => Promise<boolean>;
   joinCongregation: (congregationId: string, memberName: string) => Promise<boolean>;
   redeemInvitation: (code: string, memberName: string) => Promise<boolean>;
   leaveCongregation: () => Promise<boolean>;
@@ -85,13 +86,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const load = useCallback(async () => {
-    if (!supabase || !userId) return;
+  const load = useCallback(async (targetUserId?: string) => {
+    const activeUserId = targetUserId ?? userId;
+    if (!supabase || !activeUserId) return;
     const sequence = ++loadSequence.current;
     const { data: member } = await supabase
       .from('memberships')
       .select('congregation_id,role,display_name')
-      .eq('user_id', userId)
+      .eq('user_id', activeUserId)
       .maybeSingle();
     if (sequence !== loadSequence.current) return;
     if (!member) {
@@ -239,13 +241,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return (data ?? []) as Congregation[];
   }, []);
 
-  const createCongregation = useCallback((name: string, city: string, memberName: string) => {
-    if (!supabase) return Promise.resolve(false);
-    return run(
-      () => supabase!.rpc('create_congregation', { congregation_name: name, congregation_city: city, member_name: memberName || 'Admin' }),
-      'Comum Congregação criada.',
-    );
-  }, [run]);
+  const createCongregation = useCallback(async (name: string, city: string | null, memberName: string, memberEmail: string) => {
+    if (!supabase) return false;
+    setBusy(true);
+    setMessage('');
+    try {
+      let activeSession = session;
+      if (!activeSession) {
+        const { data, error } = await supabase.auth.signInAnonymously({ options: { data: { display_name: memberName || 'Admin' } } });
+        if (error) throw error;
+        activeSession = data.session;
+        setSession(activeSession);
+      }
+      const { error } = await supabase.rpc('create_congregation', {
+        congregation_name: name,
+        congregation_city: city,
+        member_name: memberName || 'Admin',
+        member_email: normalizeEmail(memberEmail),
+      });
+      if (error) throw error;
+      setMessage('Comum Congregação criada.');
+      await load(activeSession?.user.id);
+      return true;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível concluir. Tente novamente.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [load, session]);
 
   const joinCongregation = useCallback((congregationIdValue: string, memberName: string) => {
     if (!supabase) return Promise.resolve(false);
