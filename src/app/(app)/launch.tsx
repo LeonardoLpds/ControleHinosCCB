@@ -1,13 +1,25 @@
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import { Redirect } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useSession } from '@/context/session-context';
-import { parseSong, positionLabels, positions, serviceLabels, serviceTypes } from '@/lib/domain';
-import type { Position, ServiceType } from '@/lib/domain';
+import {
+  formatSongCode,
+  getNextPosition,
+  positionLabels,
+  positionShortLabels,
+  positions,
+  serviceLabels,
+  serviceTypes,
+  validateSongRange,
+} from '@/lib/domain';
+import type { Position, ServiceType, SongKind } from '@/lib/domain';
 import { createPerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
-import { Button, Card, Field, Notice, Page, PickerRow } from '@/components/ui-kit';
+import { BottomSheet } from '@/components/bottom-sheet';
+import { ServiceDateField } from '@/components/service-date-field';
+import { Button, Notice, Page } from '@/components/ui-kit';
 
 const today = () => {
   const date = new Date();
@@ -17,41 +29,76 @@ const newKey = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch
   const random = Math.floor(Math.random() * 16);
   return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
 });
+const displayDate = (iso: string) => {
+  const [year, month, day] = iso.split('-');
+  return year && month && day ? `${day}/${month}/${year}` : iso;
+};
 
 export default function LaunchScreen() {
-  const { role, services, message, busy, appendSong, setMessage } = useSession();
+  const { role, message, appendSong } = useSession();
   const [serviceDate, setServiceDate] = useState(today());
   const [serviceType, setServiceType] = useState<ServiceType>('official');
   const [position, setPosition] = useState<Position>('silence');
+  const [songKind, setSongKind] = useState<SongKind>('hymn');
   const [songInput, setSongInput] = useState('');
+  const [validationError, setValidationError] = useState('');
   const [draft, setDraft] = useState<PerformanceSubmission | null>(null);
-
-  const currentService = useMemo(
-    () => services.find((service) => service.service_date === serviceDate && service.service_type === serviceType && !service.removed_at),
-    [services, serviceDate, serviceType],
-  );
+  const [serviceSheetOpen, setServiceSheetOpen] = useState(false);
+  const [positionSheetOpen, setPositionSheetOpen] = useState(false);
+  const [kindSheetOpen, setKindSheetOpen] = useState(false);
+  const inputRef = useRef<TextInputInstance>(null);
 
   if (role === 'read') return <Redirect href={'/(app)/history' as Href} />;
 
-  function advance(from: Position) {
-    const nextIndex = Math.min(positions.indexOf(from) + 1, positions.length - 1);
-    setPosition(positions[nextIndex]);
+  function focusInput() {
+    inputRef.current?.focus();
+  }
+
+  function selectServiceType(value: ServiceType) {
+    setServiceType(value);
+    setServiceSheetOpen(false);
+  }
+
+  function selectPosition(value: Position) {
+    setPosition(value);
+    setPositionSheetOpen(false);
+  }
+
+  function selectSongKind(value: SongKind) {
+    setSongKind(value);
+    setSongInput('');
+    setValidationError('');
+    setKindSheetOpen(false);
+    focusInput();
+  }
+
+  function appendSuccess(submission: PerformanceSubmission) {
+    setDraft(null);
+    setSongInput('');
+    setValidationError('');
+    setPosition(getNextPosition(submission.position));
+    focusInput();
   }
 
   function submit() {
-    if (!parseSong(songInput)) {
-      setMessage('Use um Hino de 1 a 480 ou Corinho no formato C1 a C6.');
+    const number = Number(songInput);
+    if (!songInput.trim() || !validateSongRange(songKind, number)) {
+      setValidationError(songKind === 'hymn' ? 'Use um Hino de 1 a 480.' : 'Use um Coro de 1 a 6.');
+      focusInput();
       return;
     }
-    const submission = createPerformanceSubmission(songInput, newKey(), { serviceDate, serviceType, position });
+    setValidationError('');
+    const submission = createPerformanceSubmission(
+      formatSongCode(songKind, number),
+      newKey(),
+      { serviceDate, serviceType, position },
+    );
     void appendSong(submission).then((saved) => {
       if (!saved) {
         setDraft(submission);
         return;
       }
-      setSongInput('');
-      setDraft(null);
-      advance(submission.position);
+      appendSuccess(submission);
     });
   }
 
@@ -60,23 +107,221 @@ export default function LaunchScreen() {
     const submission = draft;
     void appendSong(submission).then((saved) => {
       if (!saved) return;
-      setSongInput('');
-      setDraft(null);
-      advance(submission.position);
+      appendSuccess(submission);
     });
   }
 
   return <Page>
     {message ? <Notice>{message}</Notice> : null}
-    {busy ? <ActivityIndicator color="#235a45" /> : null}
-    <Card title="Registrar Execução">
-      <Field label="Data (AAAA-MM-DD)" testID="service-date" value={serviceDate} onChangeText={setServiceDate} />
-      <PickerRow testIDPrefix="service-type" values={serviceTypes.map((value) => [value, serviceLabels[value]] as const)} selected={serviceType} onSelect={(value) => setServiceType(value as ServiceType)} />
-      <PickerRow testIDPrefix="position" values={positions.map((value) => [value, positionLabels[value]] as const)} selected={position} onSelect={(value) => setPosition(value as Position)} />
-      <Field label="Hino (ex.: 12) ou Corinho (ex.: C3)" testID="song-input" value={songInput} onChangeText={setSongInput} autoCapitalize="characters" editable={!draft} />
-      {draft ? <Text style={{ color: '#183d30', padding: 12, backgroundColor: '#e1eee5', borderRadius: 10 }}>Rascunho pendente: {draft.value} · {serviceLabels[draft.serviceType]} em {draft.serviceDate} · {positionLabels[draft.position]}</Text> : null}
-      {!draft ? <Button label={currentService ? 'Confirmar Execução' : 'Criar Culto e confirmar'} testID="submit-performance" onPress={submit} /> : null}
-      {draft ? <Button label="Tentar novamente" testID="retry-performance" secondary onPress={retry} /> : null}
-    </Card>
+
+    <View style={styles.contextRow}>
+      <Pressable
+        testID="service-type-trigger"
+        accessibilityRole="button"
+        accessibilityLabel={`Tipo de culto: ${serviceLabels[serviceType]}`}
+        onPress={() => setServiceSheetOpen(true)}
+        style={styles.contextButton}
+      >
+        <Text style={styles.contextText}>{serviceLabels[serviceType]} ✎</Text>
+      </Pressable>
+      <ServiceDateField value={serviceDate} label={displayDate(serviceDate)} onChange={setServiceDate} />
+    </View>
+
+    <Pressable
+      testID="position-trigger"
+      accessibilityRole="button"
+      accessibilityLabel={`Posição litúrgica: ${positionShortLabels[position]}`}
+      onPress={() => setPositionSheetOpen(true)}
+      style={styles.positionPill}
+    >
+      <Text style={styles.positionText}>Posição: {positionShortLabels[position]} ▾</Text>
+    </Pressable>
+
+    <View style={styles.entryBlock}>
+      <View style={styles.entryRow}>
+        <Pressable
+          testID="song-kind-trigger"
+          accessibilityRole="button"
+          accessibilityLabel={`Tipo de música: ${songKind === 'hymn' ? 'Hino' : 'Coro'}`}
+          onPress={() => setKindSheetOpen(true)}
+          style={styles.kindTrigger}
+        >
+          <Text style={styles.kindText}>{songKind === 'hymn' ? 'Hino' : 'Coro'} ▾</Text>
+        </Pressable>
+        <TextInput
+          ref={inputRef}
+          testID="song-input"
+          value={songInput}
+          onChangeText={(text) => { setSongInput(text.replace(/\D/g, '')); setValidationError(''); }}
+          onSubmitEditing={submit}
+          keyboardType="number-pad"
+          inputMode="numeric"
+          maxLength={songKind === 'hymn' ? 3 : 1}
+          autoFocus
+          editable={!draft}
+          placeholder={songKind === 'hymn' ? '000' : '0'}
+          placeholderTextColor="#9aa79e"
+          style={styles.songInput}
+        />
+        <Pressable
+          testID="submit-performance"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: Boolean(draft) }}
+          disabled={Boolean(draft)}
+          onPress={submit}
+          style={[styles.okButton, draft && styles.okButtonDisabled]}
+        >
+          <Text style={styles.okText}>OK</Text>
+        </Pressable>
+      </View>
+      {validationError ? <Text accessibilityRole="alert" testID="song-validation-error" style={styles.error}>{validationError}</Text> : null}
+    </View>
+
+    {draft ? <View style={styles.draftBox}>
+      <Text style={styles.draftText}>
+        Rascunho pendente: {draft.value} · {serviceLabels[draft.serviceType]} em {draft.serviceDate} · {positionLabels[draft.position]}
+      </Text>
+      <Button label="Tentar novamente" testID="retry-performance" secondary onPress={retry} />
+    </View> : null}
+
+    <BottomSheet visible={serviceSheetOpen} onClose={() => setServiceSheetOpen(false)} title="Tipo de culto" testID="service-type-sheet">
+      {serviceTypes.map((value) => (
+        <Pressable
+          key={value}
+          testID={`service-type-${value}`}
+          accessibilityRole="button"
+          onPress={() => selectServiceType(value)}
+          style={[styles.sheetOption, serviceType === value && styles.sheetOptionSelected]}
+        >
+          <Text style={[styles.sheetOptionText, serviceType === value && styles.sheetOptionTextSelected]}>{serviceLabels[value]}</Text>
+        </Pressable>
+      ))}
+    </BottomSheet>
+
+    <BottomSheet visible={positionSheetOpen} onClose={() => setPositionSheetOpen(false)} title="Posição litúrgica" testID="position-sheet">
+      <View style={styles.positionGrid}>
+        {positions.map((value) => (
+          <Pressable
+            key={value}
+            testID={`position-${value}`}
+            accessibilityRole="button"
+            accessibilityLabel={positionLabels[value]}
+            onPress={() => selectPosition(value)}
+            style={[styles.positionOption, position === value && styles.positionOptionSelected]}
+          >
+            <Text style={[styles.positionOptionText, position === value && styles.positionOptionTextSelected]}>{positionShortLabels[value]}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </BottomSheet>
+
+    <BottomSheet visible={kindSheetOpen} onClose={() => setKindSheetOpen(false)} title="Hino ou Coro" testID="song-kind-sheet">
+      {(['hymn', 'chorus'] as const).map((value) => (
+        <Pressable
+          key={value}
+          testID={`song-kind-${value}`}
+          accessibilityRole="button"
+          onPress={() => selectSongKind(value)}
+          style={[styles.sheetOption, songKind === value && styles.sheetOptionSelected]}
+        >
+          <Text style={[styles.sheetOptionText, songKind === value && styles.sheetOptionTextSelected]}>{value === 'hymn' ? 'Hino' : 'Coro'}</Text>
+        </Pressable>
+      ))}
+    </BottomSheet>
   </Page>;
 }
+
+const styles = StyleSheet.create({
+  contextRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  contextButton: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#d2dfd4',
+    backgroundColor: '#fff',
+  },
+  contextText: { color: '#235a45', fontSize: 15, fontWeight: '600' },
+  positionPill: {
+    alignSelf: 'flex-start',
+    minHeight: 38,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 19,
+    backgroundColor: '#edf3ee',
+    borderWidth: 1,
+    borderColor: '#d2dfd4',
+  },
+  positionText: { color: '#235a45', fontSize: 15, fontWeight: '600' },
+  entryBlock: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 8, marginTop: 12 },
+  entryRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
+  kindTrigger: {
+    width: 96,
+    minHeight: 58,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#d2dfd4',
+    backgroundColor: '#fff',
+  },
+  kindText: { color: '#235a45', fontSize: 16, fontWeight: '700' },
+  songInput: {
+    flex: 1,
+    minHeight: 58,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#d2dfd4',
+    backgroundColor: '#fff',
+    color: '#183d30',
+    fontSize: 26,
+    fontWeight: '700',
+    textAlign: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  okButton: {
+    width: 66,
+    minHeight: 58,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 12,
+    backgroundColor: '#235a45',
+  },
+  okButtonDisabled: { opacity: 0.45 },
+  okText: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  error: { color: '#8a2f2f', fontSize: 14 },
+  draftBox: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: '#e1eee5' },
+  draftText: { color: '#183d30', fontSize: 14, lineHeight: 20 },
+  sheetOption: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#f6f9f5',
+    borderWidth: 1,
+    borderColor: '#e0e5de',
+  },
+  sheetOptionSelected: { backgroundColor: '#235a45', borderColor: '#235a45' },
+  sheetOptionText: { color: '#235a45', fontSize: 16, fontWeight: '600' },
+  sheetOptionTextSelected: { color: '#fff' },
+  positionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
+  positionOption: {
+    minWidth: 56,
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: '#f6f9f5',
+    borderWidth: 1,
+    borderColor: '#e0e5de',
+  },
+  positionOptionSelected: { backgroundColor: '#235a45', borderColor: '#235a45' },
+  positionOptionText: { color: '#235a45', fontSize: 16, fontWeight: '700' },
+  positionOptionTextSelected: { color: '#fff' },
+});

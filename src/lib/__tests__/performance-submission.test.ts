@@ -39,4 +39,16 @@ describe('performance submission retry snapshot', () => {
       submission_id: 'submission-1',
     });
   });
+
+  it('rejects invalid songs using the Coro terminology', () => {
+    const submission = createPerformanceSubmission('C7', 'submission-2', {
+      serviceDate: '2026-12-04',
+      serviceType: 'official',
+      position: 'hymn_1',
+    });
+
+    expect(() => invokePerformanceSubmission(submission, vi.fn())).toThrow(
+      'Use um Hino de 1 a 480 ou Coro no formato C1 a C6.',
+    );
+  });
 });
