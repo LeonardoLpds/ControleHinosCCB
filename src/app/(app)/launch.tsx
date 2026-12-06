@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { TextInputInstance } from 'react-native';
 import { Redirect } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useSession } from '@/context/session-context';
+import type { RehearsalPerformance } from '@/lib/rehearsal';
 import {
   formatSongCode,
   getNextPosition,
@@ -17,9 +18,14 @@ import {
 import type { Position, ServiceType, SongKind } from '@/lib/domain';
 import { createPerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
+import {
+  formatRehearsalBadge,
+  getLastServicePerformance,
+  markForRehearsal,
+} from '@/lib/rehearsal';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { ServiceDateField } from '@/components/service-date-field';
-import { Button, Notice, Page } from '@/components/ui-kit';
+import { Button, Field, Notice, Page } from '@/components/ui-kit';
 
 const today = () => {
   const date = new Date();
@@ -35,7 +41,7 @@ const displayDate = (iso: string) => {
 };
 
 export default function LaunchScreen() {
-  const { role, message, appendSong } = useSession();
+  const { role, message, appendSong, services, performances } = useSession();
   const [serviceDate, setServiceDate] = useState(today());
   const [serviceType, setServiceType] = useState<ServiceType>('official');
   const [position, setPosition] = useState<Position>('silence');
@@ -46,7 +52,20 @@ export default function LaunchScreen() {
   const [serviceSheetOpen, setServiceSheetOpen] = useState(false);
   const [positionSheetOpen, setPositionSheetOpen] = useState(false);
   const [kindSheetOpen, setKindSheetOpen] = useState(false);
+  const [rehearsalTarget, setRehearsalTarget] = useState<RehearsalPerformance | null>(null);
+  const [rehearsalReason, setRehearsalReason] = useState('');
+  const [rehearsalError, setRehearsalError] = useState('');
+  const [rehearsalConfirmation, setRehearsalConfirmation] = useState('');
+  const [savingRehearsal, setSavingRehearsal] = useState(false);
   const inputRef = useRef<TextInputInstance>(null);
+
+  const lastPerformance = getLastServicePerformance(services, performances, { serviceDate, serviceType });
+
+  useEffect(() => {
+    if (!rehearsalConfirmation) return;
+    const timer = setTimeout(() => setRehearsalConfirmation(''), 4000);
+    return () => clearTimeout(timer);
+  }, [rehearsalConfirmation]);
 
   if (role === 'read') return <Redirect href={'/(app)/history' as Href} />;
 
@@ -109,6 +128,42 @@ export default function LaunchScreen() {
       if (!saved) return;
       appendSuccess(submission);
     });
+  }
+
+  function openRehearsalSheet() {
+    if (!lastPerformance) return;
+    setRehearsalTarget(lastPerformance);
+    setRehearsalReason('');
+    setRehearsalError('');
+  }
+
+  function closeRehearsalSheet() {
+    setRehearsalTarget(null);
+    setRehearsalReason('');
+    setRehearsalError('');
+  }
+
+  function saveRehearsal() {
+    if (!rehearsalTarget) return;
+    const reason = rehearsalReason.trim();
+    if (!reason) {
+      setRehearsalError('Informe o motivo do ensaio.');
+      return;
+    }
+    const target = rehearsalTarget;
+    setSavingRehearsal(true);
+    setRehearsalError('');
+    void markForRehearsal(target.kind, target.number, reason, target.id)
+      .then(() => {
+        setRehearsalTarget(null);
+        setRehearsalReason('');
+        setRehearsalConfirmation(`Marcado para ensaio: ${formatRehearsalBadge(target.kind, target.number)}.`);
+        focusInput();
+      })
+      .catch((error: unknown) => {
+        setRehearsalError(error instanceof Error ? error.message : 'Não foi possível marcar para ensaio.');
+      })
+      .finally(() => setSavingRehearsal(false));
   }
 
   return <Page>
@@ -184,6 +239,22 @@ export default function LaunchScreen() {
       <Button label="Tentar novamente" testID="retry-performance" secondary onPress={retry} />
     </View> : null}
 
+    {lastPerformance ? <Pressable
+      testID="mark-rehearsal-button"
+      accessibilityRole="button"
+      accessibilityLabel={`Marcar ${formatRehearsalBadge(lastPerformance.kind, lastPerformance.number)} para ensaio`}
+      onPress={openRehearsalSheet}
+      style={styles.rehearsalButton}
+    >
+      <Text style={styles.rehearsalButtonText}>
+        Marcar [{formatRehearsalBadge(lastPerformance.kind, lastPerformance.number)}] para ensaio
+      </Text>
+    </Pressable> : null}
+
+    {rehearsalConfirmation ? <Text accessibilityRole="alert" testID="rehearsal-confirmation" style={styles.rehearsalConfirmation}>
+      {rehearsalConfirmation}
+    </Text> : null}
+
     <BottomSheet visible={serviceSheetOpen} onClose={() => setServiceSheetOpen(false)} title="Tipo de culto" testID="service-type-sheet">
       {serviceTypes.map((value) => (
         <Pressable
@@ -227,6 +298,28 @@ export default function LaunchScreen() {
           <Text style={[styles.sheetOptionText, songKind === value && styles.sheetOptionTextSelected]}>{value === 'hymn' ? 'Hino' : 'Coro'}</Text>
         </Pressable>
       ))}
+    </BottomSheet>
+
+    <BottomSheet
+      visible={Boolean(rehearsalTarget)}
+      onClose={closeRehearsalSheet}
+      title={rehearsalTarget ? `Marcar [${formatRehearsalBadge(rehearsalTarget.kind, rehearsalTarget.number)}] para ensaio` : 'Marcar para ensaio'}
+      testID="rehearsal-sheet"
+    >
+      <Field
+        label="Motivo"
+        testID="rehearsal-reason-input"
+        value={rehearsalReason}
+        onChangeText={(text) => { setRehearsalReason(text); setRehearsalError(''); }}
+        placeholder="Ex.: andamento lento na 2ª estrofe"
+        multiline
+      />
+      {rehearsalError ? <Text accessibilityRole="alert" testID="rehearsal-error" style={styles.error}>{rehearsalError}</Text> : null}
+      <Button
+        label={savingRehearsal ? 'Salvando…' : 'Salvar'}
+        testID="rehearsal-save-button"
+        onPress={saveRehearsal}
+      />
     </BottomSheet>
   </Page>;
 }
@@ -296,6 +389,19 @@ const styles = StyleSheet.create({
   error: { color: '#8a2f2f', fontSize: 14 },
   draftBox: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: '#e1eee5' },
   draftText: { color: '#183d30', fontSize: 14, lineHeight: 20 },
+  rehearsalButton: {
+    alignSelf: 'center',
+    minHeight: 42,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: 21,
+    backgroundColor: '#edf3ee',
+    borderWidth: 1,
+    borderColor: '#c7d8cb',
+  },
+  rehearsalButtonText: { color: '#235a45', fontSize: 15, fontWeight: '600' },
+  rehearsalConfirmation: { color: '#235a45', fontSize: 14, textAlign: 'center' },
   sheetOption: {
     minHeight: 48,
     justifyContent: 'center',
