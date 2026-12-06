@@ -10,6 +10,7 @@ test('anonymous member requests writing and safely retries an execution after co
   await page.getByTestId('discover-congregations').click();
   await page.getByTestId(`join-congregation-${congregationId}`).click();
   await expect(page.getByText('Participante · Leitura')).toBeVisible();
+  await page.getByTestId('open-drawer').click();
   await page.getByTestId('request-writing-access').click();
   await expect(page.getByText('Solicitação enviada ao Admin.')).toBeVisible();
 
@@ -17,6 +18,8 @@ test('anonymous member requests writing and safely retries an execution after co
     `update public.memberships set role = 'write' where congregation_id = '${congregationId}'`], { stdio: 'ignore' });
   await page.reload();
   await expect(page.getByText('Participante · Escrita')).toBeVisible();
+  await page.getByTestId('open-drawer').click();
+  await page.getByTestId('drawer-launch').click();
 
   const requests = [];
   await page.route('**/rest/v1/rpc/append_performance', async (route) => {
@@ -45,6 +48,8 @@ test('anonymous member requests writing and safely retries an execution after co
     { target_date: '2026-12-04', target_type: 'official', song_kind: 'hymn', song_number: 12, liturgical_position: 'hymn_1', submission_id: requests[0].submission_id },
   ]);
 
+  await page.getByTestId('open-drawer').click();
+  await page.getByTestId('drawer-history').click();
   await page.getByTestId('history-date').fill('2026-12-04');
   await page.getByTestId('history-service-type-official').click();
   await expect(page.getByText('1. 12 · Hino 1', { exact: true })).toHaveCount(1);
@@ -69,6 +74,10 @@ test('two writable app sessions append concurrently with unique ordered performa
   await Promise.all([first.reload(), second.reload()]);
   await expect(first.getByText('Participante · Escrita')).toBeVisible();
   await expect(second.getByText('Participante · Escrita')).toBeVisible();
+  for (const page of [first, second]) {
+    await page.getByTestId('open-drawer').click();
+    await page.getByTestId('drawer-launch').click();
+  }
 
   for (const [page, song, position] of [[first, '31', 'hymn_1'], [second, '32', 'hymn_2']]) {
     await page.getByTestId('service-date').fill('2026-12-05');
@@ -82,6 +91,8 @@ test('two writable app sessions append concurrently with unique ordered performa
 
   await first.reload();
   await expect(first.getByText('Participante · Escrita')).toBeVisible();
+  await first.getByTestId('open-drawer').click();
+  await first.getByTestId('drawer-history').click();
   await first.getByTestId('history-date').fill('2026-12-05');
   await first.getByTestId('history-service-type-official').click();
   const rows = first.getByText(/^[12]\. (31|32) · Hino [12]$/);
