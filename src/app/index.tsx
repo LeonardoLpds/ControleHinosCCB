@@ -1,11 +1,16 @@
-import { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { Redirect } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Redirect, router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useSession } from '@/context/session-context';
-import type { Congregation } from '@/context/session-context';
 import { initialRoute } from '@/lib/rbac';
+import { supabase } from '@/lib/supabase';
 import { Button, Card, Field, Heading, Notice, Page } from '@/components/ui-kit';
+
+type CongregationSuggestion = { id: string; name: string; city: string | null; score: number };
+type Panel = 'account' | 'invite' | null;
+
+const SEARCH_DEBOUNCE_MS = 200;
 
 export default function InicialScreen() {
   const {
@@ -16,30 +21,55 @@ export default function InicialScreen() {
     role,
     message,
     busy,
+    setMessage,
     startAnonymous,
     sendEmailLink,
-    linkEmail,
-    discover,
-    createCongregation,
     joinCongregation,
     redeemInvitation,
   } = useSession();
   const [name, setName] = useState('');
+  const [congregationQuery, setCongregationQuery] = useState('');
+  const [selected, setSelected] = useState<CongregationSuggestion | null>(null);
+  const [suggestionsByQuery, setSuggestionsByQuery] = useState<{ query: string; items: CongregationSuggestion[] }>({ query: '', items: [] });
+  const [panel, setPanel] = useState<Panel>(null);
   const [email, setEmail] = useState('');
-  const [congregationName, setCongregationName] = useState('');
-  const [city, setCity] = useState('');
-  const [query, setQuery] = useState('');
-  const [queryCity, setQueryCity] = useState('');
   const [inviteCode, setInviteCode] = useState('');
-  const [congregations, setCongregations] = useState<Congregation[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const searchSequence = useRef(0);
+
+  const currentQuery = congregationQuery.trim();
+  const suggestions = currentQuery.length >= 2
+    && !(selected && selected.name === congregationQuery)
+    && suggestionsByQuery.query === currentQuery
+    ? suggestionsByQuery.items
+    : [];
+
+  useEffect(() => {
+    const query = congregationQuery.trim();
+    if (query.length < 2) return;
+    const sequence = ++searchSequence.current;
+    const timer = setTimeout(() => {
+      if (!supabase) return;
+      supabase.rpc('search_congregations', { query_text: query }).then(({ data, error }) => {
+        if (sequence !== searchSequence.current) return;
+        if (error) {
+          setSuggestionsByQuery({ query, items: [] });
+          setMessage(error.message);
+          return;
+        }
+        setSuggestionsByQuery({ query, items: (data ?? []) as CongregationSuggestion[] });
+      });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [congregationQuery, setMessage]);
 
   if (!configured) {
     return <Page>
       <Heading>Controle de Hinos</Heading>
-      <Text style={{ color: '#27352e', fontSize: 15, lineHeight: 22 }}>
+      <Text style={styles.body}>
         Configure um projeto Supabase e as variáveis EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (ou a chave anon legada EXPO_PUBLIC_SUPABASE_ANON_KEY) para iniciar. As chaves publishable e anon são públicas e apropriadas para o cliente com RLS; nunca use service_role.
       </Text>
-      <Text style={{ color: '#64736a', fontSize: 14 }}>Consulte docs/PILOT.md para migrations e validação local.</Text>
+      <Text style={styles.caption}>Consulte docs/PILOT.md para migrations e validação local.</Text>
     </Page>;
   }
 
@@ -49,36 +79,124 @@ export default function InicialScreen() {
 
   if (session && membership) return <Redirect href={initialRoute(role) as Href} />;
 
+  function changeCongregation(value: string) {
+    setCongregationQuery(value);
+    if (selected && value !== selected.name) setSelected(null);
+  }
+
+  function selectSuggestion(item: CongregationSuggestion) {
+    setSelected(item);
+    setCongregationQuery(item.name);
+  }
+
+  async function enter() {
+    if (!supabase) return;
+    const memberName = name.trim();
+    const congregationName = congregationQuery.trim();
+    if (!memberName || !congregationName) {
+      setMessage('Informe seu nome e a Comum Congregação.');
+      return;
+    }
+    setSubmitting(true);
+    setMessage('');
+    try {
+      let congregationId = selected?.id ?? null;
+      if (!congregationId) {
+        const { data, error } = await supabase.rpc('find_exact_congregation', { query_text: congregationName });
+        if (error) throw error;
+        congregationId = (data as string | null) ?? null;
+      }
+      if (!congregationId) {
+        router.push({ pathname: '/create-congregation', params: { name: memberName, congregationName } } as Href);
+        return;
+      }
+      if (!session) {
+        const started = await startAnonymous(memberName);
+        if (!started) return;
+      }
+      await joinCongregation(congregationId, memberName);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível concluir. Tente novamente.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function submitInvite() {
+    if (!supabase) return;
+    const code = inviteCode.trim();
+    if (!code) {
+      setMessage('Informe o código do convite.');
+      return;
+    }
+    if (!session && !(await startAnonymous(name.trim() || 'Participante'))) return;
+    await redeemInvitation(code, name.trim() || 'Participante');
+  }
+
   return <Page>
-    <Heading>Controle de Hinos</Heading>
-    <Text style={{ color: '#64736a', fontSize: 14, marginBottom: 4 }}>Registro compartilhado de cultos</Text>
-    {message ? <Notice>{message}</Notice> : null}
-    {busy ? <ActivityIndicator color="#235a45" /> : null}
-    {!session ? <Card title="Acesso">
-      <Field label="Seu nome" value={name} onChangeText={setName} />
-      <Field label="E-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-      <Button label="Entrar com link de e-mail" onPress={() => void sendEmailLink(email, name)} />
-      <Button label="Continuar anonimamente" testID="start-anonymous" secondary onPress={() => void startAnonymous(name)} />
-    </Card> : <>
-      <Card title="Entrar ou criar">
-        {session.user.is_anonymous ? <>
-          <Text style={{ color: '#27352e', fontSize: 15, lineHeight: 22 }}>Sessão anônima. Vincule um e-mail para recuperar a conta e para criar uma Comum Congregação.</Text>
-          <Field label="E-mail para recuperação" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-          <Button label="Vincular e-mail" onPress={() => void linkEmail(email)} />
-        </> : null}
-        <Field label="Nome da Comum Congregação" value={congregationName} onChangeText={setCongregationName} />
-        <Field label="Cidade" value={city} onChangeText={setCity} />
-        <Button label="Criar como primeiro Admin" onPress={() => void createCongregation(congregationName, city, name || 'Admin')} />
-        <Field label="Buscar por nome" value={query} onChangeText={setQuery} />
-        <Field label="Filtrar por cidade" value={queryCity} onChangeText={setQueryCity} />
-        <Button label="Buscar Comuns Congregações" testID="discover-congregations" secondary onPress={() => { void discover(query, queryCity).then(setCongregations); }} />
-        {congregations.map((item) => <View key={item.id} style={{ gap: 8, borderTopWidth: 1, borderTopColor: '#e8ece7', paddingTop: 10 }}>
-          <Text style={{ color: '#27352e', fontSize: 15, lineHeight: 22 }}>{item.name}{item.city ? ` · ${item.city}` : ''}</Text>
-          <Button label="Entrar para leitura" testID={`join-congregation-${item.id}`} secondary onPress={() => void joinCongregation(item.id, name || 'Participante')} />
-        </View>)}
-        <Field label="Código de convite" value={inviteCode} onChangeText={setInviteCode} autoCapitalize="none" />
-        <Button label="Usar convite" secondary onPress={() => void redeemInvitation(inviteCode, name || 'Participante')} />
-      </Card>
-    </>}
+    <View style={styles.form}>
+      <Heading>Controle de Hinos</Heading>
+      {message ? <Notice>{message}</Notice> : null}
+      <Field
+        label="Nome"
+        testID="initial-name-input"
+        value={name}
+        onChangeText={setName}
+        autoCapitalize="words"
+        textContentType="name"
+      />
+      <Field
+        label="Comum Congregação"
+        testID="initial-congregation-input"
+        value={congregationQuery}
+        onChangeText={changeCongregation}
+        autoCapitalize="words"
+        autoCorrect={false}
+      />
+      {suggestions.length ? <View style={styles.suggestions}>
+        {suggestions.map((item) => <Pressable
+          key={item.id}
+          testID={`congregation-suggestion-${item.id}`}
+          accessibilityRole="button"
+          onPress={() => selectSuggestion(item)}
+          style={styles.suggestion}
+        >
+          <Text style={styles.suggestionName}>{item.name}</Text>
+          {item.city ? <Text style={styles.suggestionCity}>{item.city}</Text> : null}
+        </Pressable>)}
+      </View> : null}
+      <Button label="Entrar" testID="initial-enter-button" onPress={() => void enter()} />
+      {submitting || busy ? <ActivityIndicator color="#235a45" /> : null}
+      <View style={styles.links}>
+        <Pressable testID="initial-have-account" accessibilityRole="button" onPress={() => setPanel(panel === 'account' ? null : 'account')}>
+          <Text style={styles.link}>Já tenho conta</Text>
+        </Pressable>
+        <Pressable testID="initial-invite" accessibilityRole="button" onPress={() => setPanel(panel === 'invite' ? null : 'invite')}>
+          <Text style={styles.link}>Entrar com convite</Text>
+        </Pressable>
+      </View>
+      {panel === 'account' ? <Card title="Já tenho conta">
+        <Field label="E-mail" testID="initial-account-email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress" />
+        <Button label="Enviar link de acesso" testID="initial-account-submit" onPress={() => void sendEmailLink(email, name.trim() || 'Participante')} />
+        <Button label="Fechar" secondary onPress={() => setPanel(null)} />
+      </Card> : null}
+      {panel === 'invite' ? <Card title="Entrar com convite">
+        <Field label="Código do convite" testID="initial-invite-code" value={inviteCode} onChangeText={setInviteCode} autoCapitalize="none" autoCorrect={false} />
+        <Button label="Usar convite" testID="initial-invite-submit" onPress={() => void submitInvite()} />
+        <Button label="Fechar" secondary onPress={() => setPanel(null)} />
+      </Card> : null}
+    </View>
   </Page>;
 }
+
+const styles = StyleSheet.create({
+  form: { gap: 12, marginTop: 96 },
+  body: { color: '#27352e', fontSize: 15, lineHeight: 22 },
+  caption: { color: '#64736a', fontSize: 14 },
+  suggestions: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e0e5de', overflow: 'hidden' },
+  suggestion: { paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: 1, borderTopColor: '#eef1ed', gap: 2 },
+  suggestionName: { color: '#183d30', fontSize: 15, fontWeight: '600' },
+  suggestionCity: { color: '#64736a', fontSize: 13 },
+  links: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4, marginTop: 4 },
+  link: { color: '#235a45', fontSize: 13, fontWeight: '600' },
+});
