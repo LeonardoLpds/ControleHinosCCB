@@ -1,5 +1,5 @@
 begin;
-select plan(34);
+select plan(39);
 select has_table('public', 'congregations', 'congregations table exists');
 select has_table('public', 'memberships', 'single membership table exists');
 select has_table('public', 'performances', 'performances table exists');
@@ -18,7 +18,9 @@ values
   ('70000000-0000-0000-0000-000000000007','authenticated','authenticated',null,'',true,now(),now());
 insert into public.congregations (id, name, city) values
   ('a0000000-0000-0000-0000-000000000001','Comum Um','São Paulo'),
-  ('b0000000-0000-0000-0000-000000000002','Comum Dois','Campinas');
+  ('b0000000-0000-0000-0000-000000000002','Comum Dois','Campinas'),
+  ('d0000000-0000-0000-0000-000000000004','Brás','São Paulo'),
+  ('e0000000-0000-0000-0000-000000000005','Jardim das Flores','São Paulo');
 insert into public.memberships (user_id, congregation_id, role) values
   ('10000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000001','read'),
   ('20000000-0000-0000-0000-000000000002','b0000000-0000-0000-0000-000000000002','admin'),
@@ -81,5 +83,30 @@ select lives_ok($$ insert into created_congregation_test select public.create_co
 select is((select m.role::text from public.memberships m join created_congregation_test c on c.id=m.congregation_id),'admin','creator receives the first admin role');
 select set_config('request.jwt.claim.sub','70000000-0000-0000-0000-000000000007',true);
 select throws_ok($$ select public.create_congregation('Anonymous','Campinas','Guest') $$,'P0001','confirmed_identity_required','anonymous user cannot create a congregation');
+select is(
+  public.find_exact_congregation('  BRAS '),
+  'd0000000-0000-0000-0000-000000000004'::uuid,
+  'exact match ignores case, accents and surrounding spaces'
+);
+select is(
+  (select count(*)::integer from public.search_congregations('jardin das flores') where id='e0000000-0000-0000-0000-000000000005'),
+  1,
+  'trigram search finds a typo-similar congregation'
+);
+select is(
+  (select count(*)::integer from public.search_congregations('b')),
+  0,
+  'trigram search ignores queries shorter than two characters'
+);
+select ok(
+  has_function_privilege('anon','public.search_congregations(text)','execute')
+  and has_function_privilege('authenticated','public.search_congregations(text)','execute'),
+  'anonymous and authenticated roles can search congregations before sign-in'
+);
+select ok(
+  has_function_privilege('anon','public.find_exact_congregation(text)','execute')
+  and has_function_privilege('authenticated','public.find_exact_congregation(text)','execute'),
+  'anonymous and authenticated roles can resolve an exact congregation before sign-in'
+);
 select * from finish();
 rollback;
