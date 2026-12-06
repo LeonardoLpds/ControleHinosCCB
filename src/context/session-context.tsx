@@ -292,7 +292,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const appendSong = useCallback(async (submission: PerformanceSubmission) => {
     if (!parseSong(submission.value)) {
-      setMessage('Use um Hino de 1 a 480 ou Corinho no formato C1 a C6.');
+      setMessage('Use um Hino de 1 a 480 ou Coro no formato C1 a C6.');
       return false;
     }
     if (!supabase) return false;
@@ -315,7 +315,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const saveCorrection = useCallback((id: string, value: string, position: Position) => {
     const parsed = parseSong(value);
     if (!parsed) {
-      setMessage('Use um Hino de 1 a 480 ou Corinho no formato C1 a C6.');
+      setMessage('Use um Hino de 1 a 480 ou Coro no formato C1 a C6.');
       return Promise.resolve(false);
     }
     if (!supabase) return Promise.resolve(false);

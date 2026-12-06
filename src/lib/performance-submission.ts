@@ -27,7 +27,7 @@ export function createPerformanceSubmission(value: string, key: string, context:
 
 export function toAppendPerformanceArgs(submission: PerformanceSubmission): AppendPerformanceArgs {
   const song = parseSong(submission.value);
-  if (!song) throw new Error('Use um Hino de 1 a 480 ou Corinho no formato C1 a C6.');
+  if (!song) throw new Error('Use um Hino de 1 a 480 ou Coro no formato C1 a C6.');
   return {
     target_date: submission.serviceDate,
     target_type: submission.serviceType,

@@ -30,15 +30,19 @@ test('anonymous member requests writing and safely retries an execution after co
   });
 
   await page.getByTestId('service-date').fill('2026-12-04');
+  await page.getByTestId('service-type-trigger').click();
   await page.getByTestId('service-type-official').click();
+  await page.getByTestId('position-trigger').click();
   await page.getByTestId('position-hymn_1').click();
   await page.getByTestId('song-input').fill('12');
   await page.getByTestId('submit-performance').click();
   await expect(page.getByText(/Falha ao salvar\. O rascunho foi mantido:/)).toBeVisible();
-  await expect(page.getByText('Rascunho pendente: 12 · Oficial em 2026-12-04 · Hino 1')).toBeVisible();
+  await expect(page.getByText('Rascunho pendente: 12 · Culto Oficial em 2026-12-04 · Hino 1')).toBeVisible();
 
   await page.getByTestId('service-date').fill('2026-12-11');
+  await page.getByTestId('service-type-trigger').click();
   await page.getByTestId('service-type-youth').click();
+  await page.getByTestId('position-trigger').click();
   await page.getByTestId('position-closing').click();
   await page.getByTestId('retry-performance').click();
   await expect(page.getByText('Execução registrada.')).toBeVisible();
@@ -81,7 +85,9 @@ test('two writable app sessions append concurrently with unique ordered performa
 
   for (const [page, song, position] of [[first, '31', 'hymn_1'], [second, '32', 'hymn_2']]) {
     await page.getByTestId('service-date').fill('2026-12-05');
+    await page.getByTestId('service-type-trigger').click();
     await page.getByTestId('service-type-official').click();
+    await page.getByTestId('position-trigger').click();
     await page.getByTestId(`position-${position}`).click();
     await page.getByTestId('song-input').fill(song);
   }

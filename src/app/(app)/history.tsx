@@ -52,7 +52,7 @@ export default function HistoryScreen() {
       <PickerRow testIDPrefix="history-service-type" values={serviceTypes.map((value) => [value, serviceLabels[value]] as const)} selected={serviceType} onSelect={(value) => setServiceType(value as ServiceType)} />
       {editingId ? <View style={uiStyles.service}>
         <Text style={uiStyles.serviceTitle}>Corrigir execução</Text>
-        <Field label="Hino (ex.: 12) ou Corinho (ex.: C3)" value={editValue} onChangeText={setEditValue} autoCapitalize="characters" />
+        <Field label="Hino (ex.: 12) ou Coro (ex.: C3)" value={editValue} onChangeText={setEditValue} autoCapitalize="characters" />
         <PickerRow values={positions.map((value) => [value, positionLabels[value]] as const)} selected={editPosition} onSelect={(value) => setEditPosition(value as Position)} />
         <Button label="Salvar correção" onPress={submitCorrection} />
         <Button label="Cancelar" secondary onPress={() => { setEditingId(null); setEditValue(''); }} />
