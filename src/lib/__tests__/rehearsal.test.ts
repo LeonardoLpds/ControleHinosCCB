@@ -10,7 +10,6 @@ const service = (overrides: Partial<RehearsalService> = {}): RehearsalService =>
   id: 'service-1',
   service_date: '2026-12-06',
   service_type: 'official',
-  removed_at: null,
   ...overrides,
 });
 
@@ -20,7 +19,6 @@ const performance = (overrides: Partial<RehearsalPerformance> = {}): RehearsalPe
   kind: 'hymn',
   number: 157,
   ordinal: 1,
-  removed_at: null,
   ...overrides,
 });
 
@@ -63,25 +61,6 @@ describe('getLastServicePerformance', () => {
     );
 
     expect(result?.id).toBe('last');
-  });
-
-  it('ignores removed performances and removed services', () => {
-    const removedPerformance = getLastServicePerformance(
-      [service()],
-      [
-        performance({ id: 'kept', ordinal: 1 }),
-        performance({ id: 'removed', ordinal: 2, removed_at: '2026-12-06T11:00:00.000Z' }),
-      ],
-      { serviceDate: '2026-12-06', serviceType: 'official' },
-    );
-    expect(removedPerformance?.id).toBe('kept');
-
-    const removedService = getLastServicePerformance(
-      [service({ removed_at: '2026-12-06T11:00:00.000Z' })],
-      [performance()],
-      { serviceDate: '2026-12-06', serviceType: 'official' },
-    );
-    expect(removedService).toBeNull();
   });
 
   it('ignores another date or service type', () => {

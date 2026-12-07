@@ -10,8 +10,6 @@ import {
   canManageService,
   canMarkForRehearsal,
   canRemovePerformance,
-  canRestorePerformance,
-  canViewRemovedPerformances,
   filterPerformances,
   filterServices,
   formatPerformanceCode,
@@ -47,19 +45,18 @@ export default function HistoryScreen() {
   const canEdit = canEditPerformance(role);
   const canRemove = canRemovePerformance(role);
   const canMark = canMarkForRehearsal(role);
-  const canRestore = canRestorePerformance(role);
   const canManage = canManageService(role);
-  const includeRemoved = canViewRemovedPerformances(role);
 
-  const filteredServices = filterServices(
-    services,
-    { date: dateFilter.trim(), serviceType },
-    { includeRemoved },
-  );
+  const filteredServices = filterServices(services, { date: dateFilter.trim(), serviceType });
 
   function rpc(name: string, args: Record<string, unknown>, success: string) {
     if (!supabase) return;
     void run(() => supabase!.rpc(name, args), success);
+  }
+
+  function removeService(serviceId: string) {
+    if (!supabase) return;
+    void run(() => supabase!.from('services').delete().eq('id', serviceId), 'Culto removido.');
   }
 
   function openEdit(item: HistoryTarget) {
@@ -138,37 +135,26 @@ export default function HistoryScreen() {
       />
 
       {filteredServices.map((service) => {
-        const rows = filterPerformances(performances, { serviceId: service.id, includeRemoved });
-        const serviceActive = service.removed_at === null;
+        const rows = filterPerformances(performances, { serviceId: service.id });
         return <View key={service.id} testID={`history-service-${service.id}`} style={uiStyles.service} className="border-t border-border">
           <Text style={uiStyles.serviceTitle} className="text-accent">
-            {formatIsoDate(service.service_date)} · {serviceLabels[service.service_type]}{service.removed_at ? ' · removido' : ''}
+            {formatIsoDate(service.service_date)} · {serviceLabels[service.service_type]}
           </Text>
 
-          {rows.map((item) => item.removed_at !== null ? <View key={item.id} style={uiStyles.historyRow}>
-            <Text style={uiStyles.body} className="text-text">Removido: {formatPerformanceRow(item)}</Text>
-            {canRestore ? <Button
-              label="Restaurar"
-              secondary
-              testID={`history-restore-${item.id}`}
-              onPress={() => rpc('restore_performance', { target_id: item.id }, 'Execução restaurada.')}
-            /> : null}
-          </View> : <View key={item.id} style={uiStyles.historyRow}>
+          {rows.map((item) => <View key={item.id} style={uiStyles.historyRow}>
             <Text style={uiStyles.body} className="text-text">{formatPerformanceRow(item)}</Text>
-            {serviceActive ? <>
-              {canEdit ? <Button label="Corrigir" secondary testID={`history-edit-${item.id}`} onPress={() => openEdit(item)} /> : null}
-              {canRemove ? <Button label="Remover" secondary testID={`history-remove-${item.id}`} onPress={() => rpc('remove_performance', { target_id: item.id }, 'Execução removida.')} /> : null}
-              {canMark ? <Button label="Marcar ensaio" secondary testID={`history-rehearsal-${item.id}`} onPress={() => openRehearsal(item)} /> : null}
-            </> : null}
+            {canEdit ? <Button label="Corrigir" secondary testID={`history-edit-${item.id}`} onPress={() => openEdit(item)} /> : null}
+            {canRemove ? <Button label="Remover" secondary testID={`history-remove-${item.id}`} onPress={() => rpc('remove_performance', { target_id: item.id }, 'Execução removida.')} /> : null}
+            {canMark ? <Button label="Marcar ensaio" secondary testID={`history-rehearsal-${item.id}`} onPress={() => openRehearsal(item)} /> : null}
           </View>)}
 
           {rows.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhuma execução registrada.</Text> : null}
 
           {canManage ? <Button
-            label={service.removed_at ? 'Restaurar Culto' : 'Remover Culto'}
+            label="Remover Culto"
             secondary
-            testID={`history-service-toggle-${service.id}`}
-            onPress={() => rpc('set_service_removed', { target_id: service.id, restore: Boolean(service.removed_at) }, service.removed_at ? 'Culto restaurado.' : 'Culto removido.')}
+            testID={`history-service-remove-${service.id}`}
+            onPress={() => removeService(service.id)}
           /> : null}
         </View>;
       })}

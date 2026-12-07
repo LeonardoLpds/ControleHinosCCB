@@ -233,7 +233,7 @@ test('Ensaio Mensal lets writers complete and reopen items and hides controls fr
   await context.close();
 });
 
-test('History filters by date and type, edits, removes/restores and marks items, and hides controls from readers', async ({ page, browser }) => {
+test('History filters by date and type, edits, removes executions and services, marks items, and hides controls from readers', async ({ page, browser }) => {
   const suffix = uniqueSuffix();
   await createCongregation(page, {
     memberName: 'Admin Histórico',
@@ -275,16 +275,21 @@ test('History filters by date and type, edits, removes/restores and marks items,
   await expect(page.getByText('1. 13 · Hino 1', { exact: true })).toBeVisible();
   await expect(page.getByText('Execução corrigida.')).toBeVisible();
 
-  await page.locator('[data-testid^="history-remove-"]').click();
-  await expect(page.getByText('Removido: 1. 13 · Hino 1')).toBeVisible();
-  await page.locator('[data-testid^="history-restore-"]').click();
-  await expect(page.getByText('1. 13 · Hino 1', { exact: true })).toBeVisible();
-
   await page.locator('[data-testid^="history-rehearsal-"]').click();
   await expect(page.getByTestId('history-rehearsal-sheet')).toBeVisible();
   await page.getByTestId('history-rehearsal-reason').fill('Refazer o refrão');
   await page.getByTestId('history-rehearsal-save').click();
   await expect(page.getByText('13 marcado para ensaio.')).toBeVisible();
+
+  await page.getByTestId('history-date').fill('2026-12-11');
+  await page.locator('[data-testid^="history-remove-"]').click();
+  await expect(page.getByText('Execução removida.')).toBeVisible();
+  await expect(page.getByText('1. 34 · Hino 1', { exact: true })).toHaveCount(0);
+
+  await page.locator('[data-testid^="history-service-remove-"]').click();
+  await expect(page.getByText('Culto removido.')).toBeVisible();
+  await expect(page.getByText('11/12/2026 · Reunião de Jovens e Menores')).toHaveCount(0);
+  await page.getByTestId('history-date-clear').click();
 
   const context = await browser.newContext();
   const reader = await context.newPage();
@@ -294,7 +299,7 @@ test('History filters by date and type, edits, removes/restores and marks items,
   await expect(reader.locator('[data-testid^="history-edit-"]')).toHaveCount(0);
   await expect(reader.locator('[data-testid^="history-remove-"]')).toHaveCount(0);
   await expect(reader.locator('[data-testid^="history-rehearsal-"]')).toHaveCount(0);
-  await expect(reader.locator('[data-testid^="history-service-toggle-"]')).toHaveCount(0);
+  await expect(reader.locator('[data-testid^="history-service-remove-"]')).toHaveCount(0);
   await context.close();
 });
 

@@ -4,8 +4,6 @@ import {
   canManageService,
   canMarkForRehearsal,
   canRemovePerformance,
-  canRestorePerformance,
-  canViewRemovedPerformances,
   filterPerformances,
   filterServices,
   formatPerformanceCode,
@@ -18,7 +16,6 @@ const service = (overrides: Partial<HistoryService> = {}): HistoryService => ({
   id: 'service-1',
   service_date: '2026-12-06',
   service_type: 'official',
-  removed_at: null,
   ...overrides,
 });
 
@@ -29,7 +26,6 @@ const performance = (overrides: Partial<HistoryPerformance> = {}): HistoryPerfor
   number: 157,
   position: 'silence',
   ordinal: 1,
-  removed_at: null,
   ...overrides,
 });
 
@@ -38,10 +34,9 @@ describe('filterServices', () => {
     service({ id: 'official-06', service_date: '2026-12-06', service_type: 'official' }),
     service({ id: 'youth-06', service_date: '2026-12-06', service_type: 'youth' }),
     service({ id: 'official-03', service_date: '2026-12-03', service_type: 'official' }),
-    service({ id: 'removed-06', service_date: '2026-12-06', service_type: 'communion', removed_at: '2026-12-06T12:00:00.000Z' }),
   ];
 
-  it('returns every visible service when the date is empty and the type is all', () => {
+  it('returns every service when the date is empty and the type is all', () => {
     const result = filterServices(services, { date: '', serviceType: 'all' });
 
     expect(result.map((item) => item.id)).toEqual(['official-06', 'youth-06', 'official-03']);
@@ -58,44 +53,25 @@ describe('filterServices', () => {
 
     expect(result.map((item) => item.id)).toEqual(['youth-06']);
   });
-
-  it('hides removed services unless asked to include them', () => {
-    const visible = filterServices(services, { date: '2026-12-06', serviceType: 'communion' });
-    expect(visible).toEqual([]);
-
-    const withRemoved = filterServices(
-      services,
-      { date: '2026-12-06', serviceType: 'communion' },
-      { includeRemoved: true },
-    );
-    expect(withRemoved.map((item) => item.id)).toEqual(['removed-06']);
-  });
 });
 
 describe('filterPerformances', () => {
   const performances = [
     performance({ id: 'visible-2', ordinal: 2, number: 434, position: 'hymn_1' }),
-    performance({ id: 'removed', ordinal: 3, number: 12, removed_at: '2026-12-06T12:00:00.000Z' }),
     performance({ id: 'visible-1', ordinal: 1, number: 157 }),
     performance({ id: 'other-service', service_id: 'service-2', ordinal: 1 }),
   ];
 
-  it('keeps only visible performances for read and write roles', () => {
+  it('keeps the performances of one service in ordinal order', () => {
     const result = filterPerformances(performances, { serviceId: 'service-1' });
 
     expect(result.map((item) => item.id)).toEqual(['visible-1', 'visible-2']);
   });
 
-  it('includes removed performances for admins and keeps ordinal order', () => {
-    const result = filterPerformances(performances, { serviceId: 'service-1', includeRemoved: true });
+  it('groups every performance per service and keeps ordinal order', () => {
+    const result = filterPerformances(performances);
 
-    expect(result.map((item) => item.id)).toEqual(['visible-1', 'visible-2', 'removed']);
-  });
-
-  it('does not leak performances from another service', () => {
-    const result = filterPerformances(performances, { includeRemoved: true });
-
-    expect(result.map((item) => item.service_id)).toEqual(['service-1', 'service-1', 'service-1', 'service-2']);
+    expect(result.map((item) => item.id)).toEqual(['visible-1', 'visible-2', 'other-service']);
   });
 });
 
@@ -133,18 +109,11 @@ describe('role capabilities', () => {
     expect(canEditPerformance('read')).toBe(false);
     expect(canRemovePerformance('read')).toBe(false);
     expect(canMarkForRehearsal('read')).toBe(false);
-    expect(canRestorePerformance('read')).toBe(false);
     expect(canManageService('read')).toBe(false);
-    expect(canViewRemovedPerformances('read')).toBe(false);
   });
 
-  it('reserves restoration and service management to admins', () => {
-    expect(canRestorePerformance('write')).toBe(false);
+  it('reserves service removal to admins', () => {
     expect(canManageService('write')).toBe(false);
-    expect(canViewRemovedPerformances('write')).toBe(false);
-
-    expect(canRestorePerformance('admin')).toBe(true);
     expect(canManageService('admin')).toBe(true);
-    expect(canViewRemovedPerformances('admin')).toBe(true);
   });
 });
