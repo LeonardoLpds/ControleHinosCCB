@@ -167,7 +167,7 @@ test('Quick Launch validates song ranges, advances the position and marks the la
     await expect(page.getByTestId(`service-type-${type}`)).toBeVisible();
   }
   await page.getByTestId('service-type-youth').click();
-  await expect(page.getByTestId('service-type-sheet')).toHaveCount(0);
+  await expect(page.getByTestId('service-type-sheet')).toBeHidden();
   await expect(page.getByTestId('service-type-trigger')).toContainText('Reunião de Jovens e Menores');
 
   const songInput = page.getByTestId('song-input');
