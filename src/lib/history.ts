@@ -1,5 +1,6 @@
-import { formatSongCode, positionLabels } from './domain';
+import { formatSongCode, positionLabels, serviceLabels } from './domain';
 import type { Position, ServiceType, SongKind } from './domain';
+import { formatDateBR } from './date';
 import { canWrite, isAdmin } from './rbac';
 import type { Role } from './rbac';
 
@@ -55,6 +56,44 @@ export function filterPerformances(
   return performances
     .filter((performance) => filters.serviceId === undefined || performance.service_id === filters.serviceId)
     .sort((left, right) => left.service_id.localeCompare(right.service_id) || left.ordinal - right.ordinal);
+}
+
+export type HistoryGroup = {
+  service: HistoryService;
+  performances: HistoryPerformance[];
+};
+
+/** `04/12 · Culto Oficial` for a group header. */
+export function formatServiceHeading(
+  service: Pick<HistoryService, 'service_date' | 'service_type'>,
+): string {
+  const date = formatDateBR(service.service_date);
+  const shortDate = date.length === 10 ? date.slice(0, 5) : date;
+  return `${shortDate} · ${serviceLabels[service.service_type]}`;
+}
+
+/**
+ * Filters the services, attaches their performances and orders the groups by
+ * date, newest first. Performances stay ordinal-sorted inside each group.
+ */
+export function groupHistory(
+  services: readonly HistoryService[],
+  performances: readonly HistoryPerformance[],
+  filters: HistoryServiceFilters,
+): HistoryGroup[] {
+  const groups = new Map<string, HistoryGroup>();
+  for (const service of filterServices(services, filters)) {
+    groups.set(service.id, { service, performances: [] });
+  }
+  if (groups.size === 0) return [];
+  for (const performance of filterPerformances(performances)) {
+    groups.get(performance.service_id)?.performances.push(performance);
+  }
+  return [...groups.values()].sort((left, right) => (
+    right.service.service_date.localeCompare(left.service.service_date)
+    || left.service.service_type.localeCompare(right.service.service_type)
+    || left.service.id.localeCompare(right.service.id)
+  ));
 }
 
 /** `123` for a hymn, `C3` for a chorus. */

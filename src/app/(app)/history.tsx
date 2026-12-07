@@ -1,26 +1,29 @@
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { router } from 'expo-router';
+import type { Href } from 'expo-router';
 import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import type { Performance } from '@/context/session-context';
 import type { Position, ServiceType, SongKind } from '@/lib/domain';
 import { positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/lib/domain';
-import { formatDateBR } from '@/lib/date';
 import {
   canEditPerformance,
   canManageService,
   canMarkForRehearsal,
   canRemovePerformance,
-  filterPerformances,
-  filterServices,
   formatPerformanceCode,
   formatPerformanceRow,
+  formatServiceHeading,
+  groupHistory,
 } from '@/lib/history';
 import { markForRehearsal } from '@/lib/rehearsal';
+import { canWrite } from '@/lib/rbac';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
-import { Button, Card, Field, Notice, Page, PickerRow, uiStyles } from '@/components/ui-kit';
+import { Chip } from '@/components/kit';
+import { Button, Field, Notice, Page, PickerRow, uiStyles } from '@/components/ui-kit';
 
 type HistoryTarget = Pick<Performance, 'id' | 'kind' | 'number' | 'position'>;
 
@@ -30,7 +33,7 @@ const serviceTypeFilters = [
 ] as const;
 
 export default function HistoryScreen() {
-  const { role, services, performances, message, busy, run, saveCorrection } = useSession();
+  const { role, services, performances, message, busy, run, load, saveCorrection } = useSession();
   const [dateFilter, setDateFilter] = useState('');
   const [serviceType, setServiceType] = useState<ServiceType | 'all'>('all');
 
@@ -49,7 +52,12 @@ export default function HistoryScreen() {
   const canMark = canMarkForRehearsal(role);
   const canManage = canManageService(role);
 
-  const filteredServices = filterServices(services, { date: dateFilter.trim(), serviceType });
+  const groups = groupHistory(services, performances, { date: dateFilter, serviceType });
+
+  function clearFilters() {
+    setDateFilter('');
+    setServiceType('all');
+  }
 
   function rpc(name: string, args: Record<string, unknown>, success: string) {
     if (!supabase) return;
@@ -118,7 +126,7 @@ export default function HistoryScreen() {
     {message ? <Notice>{message}</Notice> : null}
     {busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
 
-    <Card title="Histórico de Cultos">
+    <View className="flex-row flex-wrap items-center gap-2">
       <DateField
         label="Filtrar por data"
         testID="history-date"
@@ -126,41 +134,55 @@ export default function HistoryScreen() {
         onChange={setDateFilter}
       />
       {dateFilter ? <Button label="Limpar data" secondary testID="history-date-clear" onPress={() => setDateFilter('')} /> : null}
-      <PickerRow
-        testIDPrefix="history-service-type"
-        values={serviceTypeFilters}
-        selected={serviceType}
-        onSelect={(value) => setServiceType(value as ServiceType | 'all')}
-      />
+      {serviceTypeFilters.map(([value, label]) => <Chip
+        key={value}
+        label={label}
+        selected={serviceType === value}
+        testID={`history-service-type-${value}`}
+        onPress={() => setServiceType(value)}
+      />)}
+    </View>
 
-      {filteredServices.map((service) => {
-        const rows = filterPerformances(performances, { serviceId: service.id });
-        return <View key={service.id} testID={`history-service-${service.id}`} style={uiStyles.service} className="border-t border-border">
-          <Text style={uiStyles.serviceTitle} className="text-accent">
-            {formatDateBR(service.service_date)} · {serviceLabels[service.service_type]}
-          </Text>
+    {groups.map(({ service, performances: rows }) => <View key={service.id} testID={`history-service-${service.id}`} style={uiStyles.service} className="border-t border-border">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text style={uiStyles.serviceTitle} className="flex-1 text-accent">
+          {formatServiceHeading(service)}
+        </Text>
+        <Text
+          accessibilityLabel={`${rows.length} ${rows.length === 1 ? 'execução' : 'execuções'}`}
+          className="text-[13px] text-textTertiary tabular-nums"
+        >
+          {rows.length}
+        </Text>
+      </View>
 
-          {rows.map((item) => <View key={item.id} style={uiStyles.historyRow}>
-            <Text style={uiStyles.body} className="text-text">{formatPerformanceRow(item)}</Text>
-            {canEdit ? <Button label="Corrigir" secondary testID={`history-edit-${item.id}`} onPress={() => openEdit(item)} /> : null}
-            {canRemove ? <Button label="Remover" secondary testID={`history-remove-${item.id}`} onPress={() => rpc('remove_performance', { target_id: item.id }, 'Execução removida.')} /> : null}
-            {canMark ? <Button label="Marcar ensaio" secondary testID={`history-rehearsal-${item.id}`} onPress={() => openRehearsal(item)} /> : null}
-          </View>)}
+      {rows.map((item) => <View key={item.id} style={uiStyles.historyRow}>
+        <Text style={uiStyles.body} className="text-text">{formatPerformanceRow(item)}</Text>
+        {canEdit ? <Button label="Corrigir" secondary testID={`history-edit-${item.id}`} onPress={() => openEdit(item)} /> : null}
+        {canRemove ? <Button label="Remover" secondary testID={`history-remove-${item.id}`} onPress={() => rpc('remove_performance', { target_id: item.id }, 'Execução removida.')} /> : null}
+        {canMark ? <Button label="Marcar ensaio" secondary testID={`history-rehearsal-${item.id}`} onPress={() => openRehearsal(item)} /> : null}
+      </View>)}
 
-          {rows.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhuma execução registrada.</Text> : null}
+      {rows.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhuma execução registrada.</Text> : null}
 
-          {canManage ? <Button
-            label="Remover Culto"
-            secondary
-            testID={`history-service-remove-${service.id}`}
-            onPress={() => removeService(service.id)}
-          /> : null}
-        </View>;
-      })}
+      {canManage ? <Button
+        label="Remover Culto"
+        secondary
+        testID={`history-service-remove-${service.id}`}
+        onPress={() => removeService(service.id)}
+      /> : null}
+    </View>)}
 
-      {services.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhum Culto registrado ainda.</Text> : null}
-      {services.length > 0 && filteredServices.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhum Culto com estes filtros.</Text> : null}
-    </Card>
+    {services.length === 0 ? <View testID="history-empty" className="items-center gap-3 py-8">
+      <Text className="text-center text-[15px] text-textSecondary">Nenhum Culto registrado ainda.</Text>
+      {canWrite(role)
+        ? <Button label="Lançar hinos" testID="history-empty-launch" onPress={() => router.push('/(app)/launch' as Href)} />
+        : <Button label="Atualizar" testID="history-empty-refresh" onPress={() => void load()} />}
+    </View> : null}
+    {services.length > 0 && groups.length === 0 ? <View testID="history-empty-filtered" className="items-center gap-3 py-8">
+      <Text className="text-center text-[15px] text-textSecondary">Nenhum Culto com estes filtros.</Text>
+      <Button label="Limpar filtros" testID="history-filter-clear" onPress={clearFilters} />
+    </View> : null}
 
     <BottomSheet visible={editing !== null} onClose={closeEdit} title="Corrigir execução" testID="history-edit-sheet">
       <PickerRow

@@ -9,6 +9,8 @@ import {
   formatPerformanceCode,
   formatPerformanceLabel,
   formatPerformanceRow,
+  formatServiceHeading,
+  groupHistory,
 } from '../history';
 import type { HistoryPerformance, HistoryService } from '../history';
 
@@ -72,6 +74,42 @@ describe('filterPerformances', () => {
     const result = filterPerformances(performances);
 
     expect(result.map((item) => item.id)).toEqual(['visible-1', 'visible-2', 'other-service']);
+  });
+});
+
+describe('groupHistory', () => {
+  const services = [
+    service({ id: 'old', service_date: '2026-12-03', service_type: 'official' }),
+    service({ id: 'new-youth', service_date: '2026-12-06', service_type: 'youth' }),
+    service({ id: 'new-official', service_date: '2026-12-06', service_type: 'official' }),
+  ];
+  const performances = [
+    performance({ id: 'second', service_id: 'new-official', ordinal: 2 }),
+    performance({ id: 'first', service_id: 'new-official', ordinal: 1 }),
+    performance({ id: 'old-one', service_id: 'old', ordinal: 1 }),
+    performance({ id: 'unrelated', service_id: 'other-service', ordinal: 1 }),
+  ];
+
+  it('orders groups by date, newest first, and keeps performances ordinal-sorted', () => {
+    const result = groupHistory(services, performances, { serviceType: 'all' });
+
+    expect(result.map((group) => group.service.id)).toEqual(['new-official', 'new-youth', 'old']);
+    expect(result[0].performances.map((item) => item.id)).toEqual(['first', 'second']);
+    expect(result[1].performances).toEqual([]);
+    expect(result[2].performances.map((item) => item.id)).toEqual(['old-one']);
+  });
+
+  it('applies the exact ISO date and type filters', () => {
+    const result = groupHistory(services, performances, { date: '2026-12-06', serviceType: 'youth' });
+
+    expect(result.map((group) => group.service.id)).toEqual(['new-youth']);
+  });
+});
+
+describe('formatServiceHeading', () => {
+  it('shows day/month and the type label', () => {
+    expect(formatServiceHeading(service({ service_date: '2026-12-04', service_type: 'official' }))).toBe('04/12 · Culto Oficial');
+    expect(formatServiceHeading(service({ service_date: '2026-12-11', service_type: 'youth' }))).toBe('11/12 · Reunião de Jovens e Menores');
   });
 });
 

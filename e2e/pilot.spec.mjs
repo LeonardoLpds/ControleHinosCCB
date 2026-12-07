@@ -290,12 +290,12 @@ test('History filters by date and type, edits, removes executions and services, 
 
   await openDrawerItem(page, 'drawer-history');
   await pickDate(page, 'history-date', '2026-12-04');
-  await expect(page.getByText('04/12/2026 · Culto Oficial')).toBeVisible();
-  await expect(page.getByText('11/12/2026 · Reunião de Jovens e Menores')).toHaveCount(0);
+  await expect(page.getByText('04/12 · Culto Oficial')).toBeVisible();
+  await expect(page.getByText('11/12 · Reunião de Jovens e Menores')).toHaveCount(0);
   await page.getByTestId('history-date-clear').click();
   await page.getByTestId('history-service-type-youth').click();
-  await expect(page.getByText('11/12/2026 · Reunião de Jovens e Menores')).toBeVisible();
-  await expect(page.getByText('04/12/2026 · Culto Oficial')).toHaveCount(0);
+  await expect(page.getByText('11/12 · Reunião de Jovens e Menores')).toBeVisible();
+  await expect(page.getByText('04/12 · Culto Oficial')).toHaveCount(0);
   await page.getByTestId('history-service-type-all').click();
 
   await pickDate(page, 'history-date', '2026-12-04');
@@ -319,7 +319,7 @@ test('History filters by date and type, edits, removes executions and services, 
 
   await page.locator('[data-testid^="history-service-remove-"]').click();
   await expect(visibleText(page, 'Culto removido.')).toBeVisible();
-  await expect(page.getByText('11/12/2026 · Reunião de Jovens e Menores')).toHaveCount(0);
+  await expect(page.getByText('11/12 · Reunião de Jovens e Menores')).toHaveCount(0);
   await page.getByTestId('history-date-clear').click();
 
   const context = await browser.newContext();
