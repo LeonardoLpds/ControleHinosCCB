@@ -7,7 +7,6 @@ export type RehearsalService = {
   id: string;
   service_date: string;
   service_type: ServiceType;
-  removed_at: string | null;
 };
 
 export type RehearsalPerformance = {
@@ -16,7 +15,6 @@ export type RehearsalPerformance = {
   kind: SongKind;
   number: number;
   ordinal: number;
-  removed_at: string | null;
 };
 
 export type RehearsalItem = {
@@ -38,8 +36,7 @@ export function formatRehearsalBadge(kind: SongKind, number: number): string {
 }
 
 /**
- * Last performance still visible for the selected service context. Removed
- * performances and removed services never surface in the rehearsal shortcut.
+ * Last performance recorded for the selected service context.
  */
 export function getLastServicePerformance(
   services: readonly RehearsalService[],
@@ -49,15 +46,14 @@ export function getLastServicePerformance(
   const serviceIds = new Set(
     services
       .filter((service) =>
-        service.removed_at === null
-        && service.service_date === criteria.serviceDate
+        service.service_date === criteria.serviceDate
         && service.service_type === criteria.serviceType)
       .map((service) => service.id),
   );
   if (serviceIds.size === 0) return null;
 
   const candidates = performances
-    .filter((performance) => performance.removed_at === null && serviceIds.has(performance.service_id))
+    .filter((performance) => serviceIds.has(performance.service_id))
     .sort((left, right) => left.ordinal - right.ordinal);
   return candidates.length > 0 ? candidates[candidates.length - 1] : null;
 }

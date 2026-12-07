@@ -50,8 +50,8 @@ async function openOAuthUrl(url: string | null, redirectTo: string): Promise<Err
 
 export type Membership = { congregation_id: string; role: Role; display_name: string };
 export type MembershipWithCongregation = Membership & { congregationName: string | null };
-export type Service = { id: string; service_date: string; service_type: ServiceType; removed_at: string | null };
-export type Performance = { id: string; service_id: string; kind: 'hymn' | 'chorus'; number: number; position: Position; ordinal: number; removed_at: string | null; created_by: string };
+export type Service = { id: string; service_date: string; service_type: ServiceType };
+export type Performance = { id: string; service_id: string; kind: 'hymn' | 'chorus'; number: number; position: Position; ordinal: number; created_by: string };
 export type Member = { user_id: string; display_name: string; role: Role; identity_confirmed: boolean };
 export type WriteRequest = { id: string; user_id: string; status: string; requested_role: 'write' | 'admin' };
 
@@ -151,7 +151,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       supabase.from('congregations').select('id,name,city').eq('id', freshMember.congregation_id).maybeSingle(),
       supabase
         .from('services')
-        .select('id,service_date,service_type,removed_at')
+        .select('id,service_date,service_type')
         .eq('congregation_id', freshMember.congregation_id)
         .order('service_date', { ascending: false })
         .limit(100),
@@ -171,7 +171,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const ids = serviceResult.data.map((service) => service.id);
       const { data } = await supabase
         .from('performances')
-        .select('id,service_id,kind,number,position,ordinal,removed_at,created_by')
+        .select('id,service_id,kind,number,position,ordinal,created_by')
         .in('service_id', ids)
         .order('ordinal');
       if (sequence !== loadSequence.current) return;

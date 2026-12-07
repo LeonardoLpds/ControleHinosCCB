@@ -8,7 +8,6 @@ export type HistoryService = {
   id: string;
   service_date: string;
   service_type: ServiceType;
-  removed_at: string | null;
 };
 
 /** Shape of a performance row needed by the Histórico screen. */
@@ -19,7 +18,6 @@ export type HistoryPerformance = {
   number: number;
   position: Position;
   ordinal: number;
-  removed_at: string | null;
 };
 
 export type HistoryServiceFilters = {
@@ -30,29 +28,24 @@ export type HistoryServiceFilters = {
 
 export type HistoryPerformanceFilters = {
   serviceId?: string;
-  includeRemoved?: boolean;
 };
 
 /**
  * Keeps the services matching the date/type filters, in the given order.
- * Removed services stay hidden unless `includeRemoved` is set (admins only).
  */
 export function filterServices(
   services: readonly HistoryService[],
   filters: HistoryServiceFilters,
-  options: { includeRemoved?: boolean } = {},
 ): HistoryService[] {
   const date = filters.date ?? '';
   return services.filter((service) => (
-    (options.includeRemoved || service.removed_at === null)
-    && (date === '' || service.service_date === date)
+    (date === '' || service.service_date === date)
     && (filters.serviceType === 'all' || service.service_type === filters.serviceType)
   ));
 }
 
 /**
- * Keeps the performances of one service, ordered by ordinal. Removed rows stay
- * hidden unless `includeRemoved` is set (admins restoring them). Without a
+ * Keeps the performances of one service, ordered by ordinal. Without a
  * `serviceId` the result stays grouped per service, each group ordinal-sorted.
  */
 export function filterPerformances(
@@ -60,10 +53,7 @@ export function filterPerformances(
   filters: HistoryPerformanceFilters = {},
 ): HistoryPerformance[] {
   return performances
-    .filter((performance) => (
-      (filters.serviceId === undefined || performance.service_id === filters.serviceId)
-      && (filters.includeRemoved || performance.removed_at === null)
-    ))
+    .filter((performance) => filters.serviceId === undefined || performance.service_id === filters.serviceId)
     .sort((left, right) => left.service_id.localeCompare(right.service_id) || left.ordinal - right.ordinal);
 }
 
@@ -102,14 +92,6 @@ export function canMarkForRehearsal(role: Role | null | undefined): boolean {
   return hasWriteAccess(role);
 }
 
-export function canRestorePerformance(role: Role | null | undefined): boolean {
-  return isAdmin(role);
-}
-
 export function canManageService(role: Role | null | undefined): boolean {
-  return isAdmin(role);
-}
-
-export function canViewRemovedPerformances(role: Role | null | undefined): boolean {
   return isAdmin(role);
 }
