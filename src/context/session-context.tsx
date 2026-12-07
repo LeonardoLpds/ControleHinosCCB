@@ -246,7 +246,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const result = await action() as { error?: { message: string }; data?: unknown };
       if (result?.error) throw result.error;
       setMessage(success);
-      await load();
+      // The action may have just started a session (anonymous join/invite):
+      // read the current user id so the reload never uses a stale closure.
+      const { data } = await supabase.auth.getSession();
+      await load(data.session?.user.id);
       return true;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Não foi possível concluir. Tente novamente.');
@@ -440,7 +443,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await load();
       return true;
     } catch (error) {
-      const detail = error instanceof Error ? error.message : '';
+      const detail = error instanceof Error
+        ? error.message
+        : typeof error === 'object' && error !== null && 'message' in error
+          ? String(error.message)
+          : '';
       setMessage(detail.includes('transfer_last_confirmed_admin_first')
         ? 'Você é o último admin desta Comum. Promova outro membro a admin antes de sair.'
         : detail || 'Não foi possível sair da Comum Congregação.');
