@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/typography';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -31,6 +32,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
   const [accessRequestOpen, setAccessRequestOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
 
+  const insets = useSafeAreaInsets();
   const items = drawerItems(role);
   const close = () => setOpen(false);
   const go = (href: string) => { close(); router.replace(href as Href); };
@@ -109,7 +111,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
 
   return (
     <View style={styles.shell} className="bg-bg">
-      <View style={styles.header} className="bg-surface border-b border-border">
+      <View style={[styles.header, { paddingTop: insets.top + 14 }]} className="bg-surface border-b border-border">
         <Pressable
           testID="open-drawer"
           accessibilityRole="button"
@@ -145,7 +147,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
 
               {busy ? <Text className="text-text text-[15px] leading-[22px]">Processando…</Text> : null}
             </ScrollView>
-            <View style={styles.footer} className="border-t border-border">
+            <View style={[styles.footer, { paddingBottom: 16 + insets.bottom }]} className="border-t border-border">
               <Text className="text-textSecondary text-[13px] text-center">☕ Apoiar projeto no Ko-fi</Text>
             </View>
           </View>
@@ -160,7 +162,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   shell: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 12 },
   menuButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   headerText: { flex: 1 },
   body: { flex: 1 },

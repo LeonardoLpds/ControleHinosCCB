@@ -43,7 +43,7 @@ export default function CreateCongregationScreen() {
     }
   }
 
-  return <Page>
+  return <Page width="form" edges={['top', 'bottom']}>
     <Pressable
       testID="create-congregation-back"
       accessibilityRole="button"

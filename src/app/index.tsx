@@ -80,7 +80,7 @@ export default function InicialScreen() {
   }, [inviteFromUrl]);
 
   if (!configured) {
-    return <Page>
+    return <Page width="form" edges={['top', 'bottom']}>
       <Heading>Controle de Hinos</Heading>
       <Text className="text-[15px] leading-[22px] text-text">
         Configure um projeto Supabase e as variáveis EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (ou a chave anon legada EXPO_PUBLIC_SUPABASE_ANON_KEY) para iniciar. As chaves publishable e anon são públicas e apropriadas para o cliente com RLS; nunca use service_role.
@@ -90,7 +90,7 @@ export default function InicialScreen() {
   }
 
   if (!ready) {
-    return <Page><Heading>Controle de Hinos</Heading><ActivityIndicator colorClassName="text-accent" /></Page>;
+    return <Page width="form" edges={['top', 'bottom']}><Heading>Controle de Hinos</Heading><ActivityIndicator colorClassName="text-accent" /></Page>;
   }
 
   if (session && membership) return <Redirect href={initialRoute(role) as Href} />;
@@ -138,7 +138,7 @@ export default function InicialScreen() {
     }
   }
 
-  return <Page>
+  return <Page width="form" edges={['top', 'bottom']}>
     <View className="mt-24 gap-3">
       <Heading>Controle de Hinos</Heading>
       {message ? <Notice>{message}</Notice> : null}

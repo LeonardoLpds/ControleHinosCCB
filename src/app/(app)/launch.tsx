@@ -174,7 +174,7 @@ export default function LaunchScreen() {
       .finally(() => setSavingRehearsal(false));
   }
 
-  return <Page>
+  return <Page width="quickEntry">
     {message ? <Notice>{message}</Notice> : null}
 
     <View style={styles.contextRow}>
@@ -224,6 +224,7 @@ export default function LaunchScreen() {
           editable={!draft}
           placeholder={songKind === 'hymn' ? '000' : '0'}
           placeholderTextColorClassName="text-textTertiary"
+          style={styles.songInput}
           className="flex-1 min-h-[58px] rounded-field border border-borderStrong bg-surface text-text text-[26px] font-bold text-center px-3 py-2 focus:border-focus"
         />
         <Pressable
@@ -336,5 +337,6 @@ const styles = StyleSheet.create({
   contextRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   entryBlock: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 8, marginTop: 12 },
   entryRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
+  songInput: { minWidth: 0 },
   positionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
 });
