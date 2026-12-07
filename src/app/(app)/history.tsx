@@ -13,6 +13,7 @@ import {
   canMarkForRehearsal,
   canRemovePerformance,
   formatPerformanceCode,
+  formatPerformanceLabel,
   formatPerformanceRow,
   formatServiceHeading,
   groupHistory,
@@ -22,7 +23,7 @@ import { canWrite } from '@/lib/rbac';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
-import { Chip } from '@/components/kit';
+import { Button as KitButton, Chip, IconButton } from '@/components/kit';
 import { Button, Field, Notice, Page, PickerRow, uiStyles } from '@/components/ui-kit';
 
 type HistoryTarget = Pick<Performance, 'id' | 'kind' | 'number' | 'position'>;
@@ -47,6 +48,9 @@ export default function HistoryScreen() {
   const [rehearsalReason, setRehearsalReason] = useState('');
   const [rehearsalError, setRehearsalError] = useState('');
 
+  const [actionTarget, setActionTarget] = useState<HistoryTarget | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+
   const canEdit = canEditPerformance(role);
   const canRemove = canRemovePerformance(role);
   const canMark = canMarkForRehearsal(role);
@@ -67,6 +71,23 @@ export default function HistoryScreen() {
   function removeService(serviceId: string) {
     if (!supabase) return;
     void run(() => supabase!.from('services').delete().eq('id', serviceId), 'Culto removido.');
+  }
+
+  function openActions(item: HistoryTarget) {
+    setActionTarget(item);
+    setConfirmingRemove(false);
+  }
+
+  function closeActions() {
+    setActionTarget(null);
+    setConfirmingRemove(false);
+  }
+
+  function removePerformance() {
+    if (!actionTarget) return;
+    const target = actionTarget;
+    closeActions();
+    rpc('remove_performance', { target_id: target.id }, 'Execução removida.');
   }
 
   function openEdit(item: HistoryTarget) {
@@ -157,10 +178,27 @@ export default function HistoryScreen() {
       </View>
 
       {rows.map((item) => <View key={item.id} style={uiStyles.historyRow}>
-        <Text style={uiStyles.body} className="text-text">{formatPerformanceRow(item)}</Text>
-        {canEdit ? <Button label="Corrigir" secondary testID={`history-edit-${item.id}`} onPress={() => openEdit(item)} /> : null}
-        {canRemove ? <Button label="Remover" secondary testID={`history-remove-${item.id}`} onPress={() => rpc('remove_performance', { target_id: item.id }, 'Execução removida.')} /> : null}
-        {canMark ? <Button label="Marcar ensaio" secondary testID={`history-rehearsal-${item.id}`} onPress={() => openRehearsal(item)} /> : null}
+        <Text numberOfLines={1} style={uiStyles.body} className="min-w-0 flex-1 text-text">{formatPerformanceRow(item)}</Text>
+        <View className="shrink-0 flex-row items-center">
+          {canEdit ? <IconButton
+            icon={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+            accessibilityLabel={`Corrigir execução ${formatPerformanceCode(item)}`}
+            testID={`history-edit-${item.id}`}
+            onPress={() => openEdit(item)}
+          /> : null}
+          {canMark ? <IconButton
+            icon={{ ios: 'music.note', android: 'music_note', web: 'music_note' }}
+            accessibilityLabel={`Marcar ${formatPerformanceCode(item)} para ensaio`}
+            testID={`history-rehearsal-${item.id}`}
+            onPress={() => openRehearsal(item)}
+          /> : null}
+          {canRemove ? <IconButton
+            icon={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
+            accessibilityLabel={`Mais ações para ${formatPerformanceCode(item)}`}
+            testID={`history-overflow-${item.id}`}
+            onPress={() => openActions(item)}
+          /> : null}
+        </View>
       </View>)}
 
       {rows.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhuma execução registrada.</Text> : null}
@@ -224,6 +262,28 @@ export default function HistoryScreen() {
       {rehearsalError ? <Text accessibilityRole="alert" testID="history-rehearsal-error" className="text-danger text-[14px]">{rehearsalError}</Text> : null}
       <Button label="Salvar" testID="history-rehearsal-save" onPress={saveRehearsal} />
       <Button label="Cancelar" secondary onPress={closeRehearsal} />
+    </BottomSheet>
+
+    <BottomSheet
+      visible={actionTarget !== null}
+      onClose={closeActions}
+      title={confirmingRemove ? 'Remover execução' : 'Ações'}
+      testID="history-actions-sheet"
+    >
+      {actionTarget ? <Text style={uiStyles.body} className="text-textSecondary">{formatPerformanceLabel(actionTarget)}</Text> : null}
+      {confirmingRemove ? <>
+        <Text style={uiStyles.body} className="text-text">Esta ação não pode ser desfeita.</Text>
+        <KitButton label="Remover" variant="danger" testID="history-confirm-remove" onPress={removePerformance} />
+        <KitButton label="Cancelar" variant="secondary" onPress={() => setConfirmingRemove(false)} />
+      </> : <>
+        <KitButton
+          label="Remover execução"
+          variant="danger"
+          testID={actionTarget ? `history-remove-${actionTarget.id}` : undefined}
+          onPress={() => setConfirmingRemove(true)}
+        />
+        <KitButton label="Cancelar" variant="secondary" onPress={closeActions} />
+      </>}
     </BottomSheet>
   </Page>;
 }

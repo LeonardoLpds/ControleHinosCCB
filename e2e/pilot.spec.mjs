@@ -313,9 +313,15 @@ test('History filters by date and type, edits, removes executions and services, 
   await expect(visibleText(page, '13 marcado para ensaio.')).toBeVisible();
 
   await pickDate(page, 'history-date', '2026-12-11');
+  await page.locator('[data-testid^="history-overflow-"]').click();
+  await expect(page.getByTestId('history-actions-sheet')).toBeVisible();
   await page.locator('[data-testid^="history-remove-"]').click();
+  await expect(page.getByTestId('history-confirm-remove')).toBeVisible();
+  await page.getByTestId('history-confirm-remove').click();
   await expect(visibleText(page, 'Execução removida.')).toBeVisible();
   await expect(page.getByText('1. 34 · Hino 1', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Removido')).toHaveCount(0);
+  await expect(page.getByText('Restaurar')).toHaveCount(0);
 
   await page.locator('[data-testid^="history-service-remove-"]').click();
   await expect(visibleText(page, 'Culto removido.')).toBeVisible();
@@ -330,7 +336,10 @@ test('History filters by date and type, edits, removes executions and services, 
   await expect(reader.locator('[data-testid^="history-edit-"]')).toHaveCount(0);
   await expect(reader.locator('[data-testid^="history-remove-"]')).toHaveCount(0);
   await expect(reader.locator('[data-testid^="history-rehearsal-"]')).toHaveCount(0);
+  await expect(reader.locator('[data-testid^="history-overflow-"]')).toHaveCount(0);
   await expect(reader.locator('[data-testid^="history-service-remove-"]')).toHaveCount(0);
+  await expect(reader.getByText('Removido')).toHaveCount(0);
+  await expect(reader.getByText('Restaurar')).toHaveCount(0);
   await context.close();
 });
 
