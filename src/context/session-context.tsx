@@ -44,7 +44,7 @@ type SessionContextValue = {
   redeemInvitation: (code: string, memberName: string) => Promise<boolean>;
   leaveCongregation: () => Promise<boolean>;
   requestWritingAccess: () => Promise<boolean>;
-  issueInvitation: (inviteRole: 'read' | 'write') => Promise<string | null>;
+  issueInvitation: (inviteRole: Role) => Promise<string | null>;
   appendSong: (submission: PerformanceSubmission) => Promise<boolean>;
   saveCorrection: (id: string, value: string, position: Position) => Promise<boolean>;
 };
@@ -297,7 +297,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return run(() => supabase!.rpc('request_writing_access'), 'Solicitação enviada ao Admin.');
   }, [run]);
 
-  const issueInvitation = useCallback(async (inviteRole: 'read' | 'write') => {
+  const issueInvitation = useCallback(async (inviteRole: Role) => {
     if (!supabase) return null;
     setBusy(true);
     setMessage('');

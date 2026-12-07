@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
+import * as Linking from 'expo-linking';
 import { useSession } from '@/context/session-context';
 import { initialRoute } from '@/lib/rbac';
+import { extractInviteCode } from '@/lib/invites';
 import { supabase } from '@/lib/supabase';
 import { Button, Card, Field, Heading, Notice, Page } from '@/components/ui-kit';
+import { RedeemInviteModal } from '@/components/redeem-invite-modal';
 
 type CongregationSuggestion = { id: string; name: string; city: string | null; score: number };
-type Panel = 'account' | 'invite' | null;
+type Panel = 'account' | null;
 
 const SEARCH_DEBOUNCE_MS = 200;
 
@@ -25,17 +28,22 @@ export default function InicialScreen() {
     startAnonymous,
     sendEmailLink,
     joinCongregation,
-    redeemInvitation,
   } = useSession();
+  const params = useLocalSearchParams<{ invite?: string | string[] }>();
+  const url = Linking.useURL();
   const [name, setName] = useState('');
   const [congregationQuery, setCongregationQuery] = useState('');
   const [selected, setSelected] = useState<CongregationSuggestion | null>(null);
   const [suggestionsByQuery, setSuggestionsByQuery] = useState<{ query: string; items: CongregationSuggestion[] }>({ query: '', items: [] });
   const [panel, setPanel] = useState<Panel>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [email, setEmail] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const searchSequence = useRef(0);
+  const openedInvite = useRef('');
+
+  const inviteParam = Array.isArray(params.invite) ? params.invite[0] : params.invite;
+  const inviteFromUrl = extractInviteCode(inviteParam ?? '') || extractInviteCode(url ?? '');
 
   const currentQuery = congregationQuery.trim();
   const suggestions = currentQuery.length >= 2
@@ -62,6 +70,12 @@ export default function InicialScreen() {
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [congregationQuery, setMessage]);
+
+  useEffect(() => {
+    if (!inviteFromUrl || openedInvite.current === inviteFromUrl) return;
+    openedInvite.current = inviteFromUrl;
+    setInviteOpen(true);
+  }, [inviteFromUrl]);
 
   if (!configured) {
     return <Page>
@@ -107,7 +121,7 @@ export default function InicialScreen() {
         congregationId = (data as string | null) ?? null;
       }
       if (!congregationId) {
-        router.push({ pathname: '/create-congregation', params: { name: memberName, congregationName } } as Href);
+        router.push({ pathname: '/create-congregation', params: { name: memberName, congregationName } } as unknown as Href);
         return;
       }
       if (!session) {
@@ -120,17 +134,6 @@ export default function InicialScreen() {
     } finally {
       setSubmitting(false);
     }
-  }
-
-  async function submitInvite() {
-    if (!supabase) return;
-    const code = inviteCode.trim();
-    if (!code) {
-      setMessage('Informe o código do convite.');
-      return;
-    }
-    if (!session && !(await startAnonymous(name.trim() || 'Participante'))) return;
-    await redeemInvitation(code, name.trim() || 'Participante');
   }
 
   return <Page>
@@ -171,7 +174,7 @@ export default function InicialScreen() {
         <Pressable testID="initial-have-account" accessibilityRole="button" onPress={() => setPanel(panel === 'account' ? null : 'account')}>
           <Text style={styles.link}>Já tenho conta</Text>
         </Pressable>
-        <Pressable testID="initial-invite" accessibilityRole="button" onPress={() => setPanel(panel === 'invite' ? null : 'invite')}>
+        <Pressable testID="initial-invite" accessibilityRole="button" onPress={() => setInviteOpen(true)}>
           <Text style={styles.link}>Entrar com convite</Text>
         </Pressable>
       </View>
@@ -180,12 +183,13 @@ export default function InicialScreen() {
         <Button label="Enviar link de acesso" testID="initial-account-submit" onPress={() => void sendEmailLink(email, name.trim() || 'Participante')} />
         <Button label="Fechar" secondary onPress={() => setPanel(null)} />
       </Card> : null}
-      {panel === 'invite' ? <Card title="Entrar com convite">
-        <Field label="Código do convite" testID="initial-invite-code" value={inviteCode} onChangeText={setInviteCode} autoCapitalize="none" autoCorrect={false} />
-        <Button label="Usar convite" testID="initial-invite-submit" onPress={() => void submitInvite()} />
-        <Button label="Fechar" secondary onPress={() => setPanel(null)} />
-      </Card> : null}
     </View>
+    {inviteOpen ? <RedeemInviteModal
+      visible
+      initialCode={inviteFromUrl}
+      initialName={name}
+      onClose={() => setInviteOpen(false)}
+    /> : null}
   </Page>;
 }
 
