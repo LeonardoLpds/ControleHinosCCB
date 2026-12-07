@@ -4,7 +4,7 @@
 - Spec de UX: [especifica_o_de_ux_fluxos_e_wireframes_controle_de_hinos_ccb.md](./especifica_o_de_ux_fluxos_e_wireframes_controle_de_hinos_ccb.md)
 - Wireframe: [wireframe.png](./wireframe.png)
 - Glossário: [GLOSSARY.md](../GLOSSARY.md)
-- ADRs: [0001](./adr/0001-usuario-pertence-a-uma-comum-congregacao.md), [0003](./adr/0003-remocoes-sao-recuperaveis.md), [0004](./adr/0004-auto-admin-sem-confirmacao.md)
+- ADRs: [0001](./adr/0001-usuario-pertence-a-uma-comum-congregacao.md), [0004](./adr/0004-auto-admin-sem-confirmacao.md), [0005](./adr/0005-remocoes-sao-definitivas.md)
 
 **Decisões consolidadas:**
 - Auto-Admin sem confirmação prévia (`ADR 0004`), com recuperação em outro aparelho via login verificado (`Magic Link` / `Google`) que corresponda a `memberships.email` ou via `Vincular Conta`.
@@ -79,7 +79,7 @@ Fatia por fatia, em ordem de execução, cada uma verificável de forma independ
 ### Fatia 5: Tela 4 (`Histórico`) e Tela 5 (`Ensaio Mensal`)
 - **Objetivo:** Consulta em tempo real, correções/exclusões e gestão das pendências de ensaio.
 - **Implementação:**
-  1. **Histórico**: Filtro por data e tipo de culto, atualização via Realtime. `read` apenas visualiza; `write`/`admin` podem editar posição/número, remover/restaurar (`ADR 0003`) e marcar qualquer hino histórico para ensaio.
+  1. **Histórico**: Filtro por data e tipo de culto, atualização via Realtime. `read` apenas visualiza; `write`/`admin` podem editar posição/número, remover (remoção definitiva, `ADR 0005`) e marcar qualquer hino histórico para ensaio.
   2. **Ensaio Mensal**: Lista de pendências em aberto e concluídas (`rehearsal_items`). `write`/`admin` podem marcar como `Concluído`, reabrir ou adicionar hino manualmente para ensaio; `read` apenas visualiza.
 - **Verificação:** Testes E2E de Realtime/Histórico e conclusão de pendência de ensaio por papel.
 
