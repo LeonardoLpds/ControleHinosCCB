@@ -5,13 +5,14 @@ import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useSession } from '@/context/session-context';
 import { drawerItems, roleLabel, type DrawerItemKey } from '@/lib/rbac';
-import { Button, Field, Notice, PickerRow } from '@/components/ui-kit';
+import { Button, Field, Notice } from '@/components/ui-kit';
+import { InviteSheet } from '@/components/invite-sheet';
 
 const mainItems: DrawerItemKey[] = ['launch', 'history', 'rehearsal', 'analytics'];
 const governanceItems: DrawerItemKey[] = ['invite', 'request-access'];
 const accountItems: DrawerItemKey[] = ['account', 'leave'];
 
-type Panel = 'main' | 'invite' | 'request' | 'account';
+type Panel = 'main' | 'request' | 'account';
 
 export function AppDrawer({ children }: { children: ReactNode }) {
   const {
@@ -23,13 +24,11 @@ export function AppDrawer({ children }: { children: ReactNode }) {
     busy,
     leaveCongregation,
     requestWritingAccess,
-    issueInvitation,
     linkEmail,
   } = useSession();
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<Panel>('main');
-  const [inviteRole, setInviteRole] = useState<'read' | 'write'>('write');
-  const [issuedCode, setIssuedCode] = useState('');
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [email, setEmail] = useState('');
 
   const items = drawerItems(role);
@@ -67,7 +66,9 @@ export function AppDrawer({ children }: { children: ReactNode }) {
 
   function onItemPress(key: DrawerItemKey) {
     if (key === 'invite') {
-      setPanel('invite');
+      if (role !== 'admin') return;
+      close();
+      setInviteOpen(true);
       return;
     }
     if (key === 'request-access') {
@@ -146,25 +147,6 @@ export function AppDrawer({ children }: { children: ReactNode }) {
                 </>
               ) : null}
 
-              {panel === 'invite' ? (
-                <View style={styles.group}>
-                  <Text style={styles.panelTitle}>Gerar Convite</Text>
-                  <PickerRow
-                    testIDPrefix="drawer-invite-role"
-                    values={([['read', 'Leitura'], ['write', 'Escrita']] as const)}
-                    selected={inviteRole}
-                    onSelect={(value) => setInviteRole(value as 'read' | 'write')}
-                  />
-                  <Button
-                    label="Gerar convite (48 horas)"
-                    testID="drawer-generate-invite"
-                    onPress={() => { void issueInvitation(inviteRole).then((code) => { if (code) setIssuedCode(code); }); }}
-                  />
-                  {issuedCode ? <Text selectable style={styles.code}>{issuedCode}</Text> : null}
-                  <Button label="Voltar" secondary onPress={() => setPanel('main')} />
-                </View>
-              ) : null}
-
               {panel === 'request' ? (
                 <View style={styles.group}>
                   <Text style={styles.panelTitle}>Solicitar Acesso</Text>
@@ -191,6 +173,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
           </View>
         </View>
       </Modal>
+      {inviteOpen ? <InviteSheet visible onClose={() => setInviteOpen(false)} /> : null}
     </View>
   );
 }
@@ -215,7 +198,6 @@ const styles = StyleSheet.create({
   group: { gap: 8 },
   item: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: '#f6f9f5' },
   itemText: { color: '#235a45', fontSize: 15, fontWeight: '600' },
-  code: { fontSize: 16, letterSpacing: 1, padding: 12, backgroundColor: '#f3f6f2', color: '#183d30' },
   footer: { borderTopWidth: 1, borderTopColor: '#e8ece7', padding: 16 },
   footerText: { color: '#64736a', fontSize: 13, textAlign: 'center' },
 });
