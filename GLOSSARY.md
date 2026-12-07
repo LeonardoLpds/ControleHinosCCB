@@ -20,12 +20,12 @@ Classificação de um **Culto**: Oficial, Reunião de Jovens e Menores, ou Santa
 **Hino**:
 Item musical do hinário oficial, numerado de 1 a 480.
 
-**Corinho**:
-Hino curto composto por um único coro, numerado de 1 a 6 e identificado como **Corinho** para distingui-lo dos demais **Hinos**.
-_Avoid_: hino infantil
+**Coro**:
+Hino curto composto por um único coro, numerado de 1 a 6 e identificado como **Coro** para distingui-lo dos demais **Hinos**.
+_Avoid_: corinho, hino infantil
 
 **Execução**:
-Ocorrência de um **Hino** ou **Corinho** tocado durante um **Culto**. Repetir o mesmo item gera outra execução.
+Ocorrência de um **Hino** ou **Coro** tocado durante um **Culto**. Repetir o mesmo item gera outra execução.
 
 **Posição litúrgica**:
 Momento de uma **Execução** na ordem do culto: silêncio, hinos 1 a 6, encerramento ou extra.
@@ -33,11 +33,11 @@ Momento de uma **Execução** na ordem do culto: silêncio, hinos 1 a 6, encerra
 **Papel de acesso**:
 Nível de permissão de um **Usuário** em uma **Comum Congregação**: leitura, escrita ou admin.
 
-**Admin confirmado**:
-**Usuário** com papel admin cuja identidade de acesso está vinculada a Google ou e-mail, permitindo recuperar a conta. Cada **Comum Congregação** mantém pelo menos um.
-
 **Convite**:
-Código de uso único que dá entrada em uma **Comum Congregação** com um papel de acesso atribuído.
+Código de uso único que dá entrada em uma **Comum Congregação** com um papel de acesso atribuído (`leitura`, `escrita` ou `admin`).
 
-**Solicitação de escrita**:
-Pedido de um **Usuário** com acesso de leitura para receber o papel de escrita, sujeito à aprovação de um admin.
+**Solicitação de acesso**:
+Pedido de um **Usuário** para receber um papel de acesso superior (`escrita` ou `admin`), sujeito à aprovação de um admin.
+
+**Pendência de ensaio**:
+Registro de um **Hino** ou **Coro** marcado após a execução para ser trabalhado no ensaio mensal da orquestra, com motivo técnico e status (`pendente` ou `concluído`).

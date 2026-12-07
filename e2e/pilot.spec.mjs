@@ -1,22 +1,485 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 
+/**
+ * End-to-end coverage for the UX V2 pilot (#9-#17) against local Supabase.
+ * Every flow goes through the real UI. Mailpit (started by `supabase start`)
+ * supplies the confirmation links the app would send by e-mail. The only
+ * database fixture is the shared congregation inserted by
+ * scripts/verify-local-e2e.mjs plus the role promotion in the concurrency test,
+ * which the UI cannot produce cheaply without an admin invite.
+ */
+
 const congregationId = 'f1000000-0000-0000-0000-000000000001';
+const fixtureCongregation = 'Comum de Verificação';
+const mailpit = 'http://127.0.0.1:54324';
 
-test('anonymous member requests writing and safely retries an execution after context changes', async ({ page }) => {
+const uniqueSuffix = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+async function openApp(page) {
   await page.goto('/');
-  await page.getByTestId('start-anonymous').click();
-  await expect(page.getByText('Sessão anônima iniciada.')).toBeVisible();
-  await page.getByTestId('discover-congregations').click();
-  await page.getByTestId(`join-congregation-${congregationId}`).click();
-  await expect(page.getByText('Participante · Leitura')).toBeVisible();
-  await page.getByTestId('request-writing-access').click();
-  await expect(page.getByText('Solicitação enviada ao Admin.')).toBeVisible();
+  await expect(page.getByTestId('initial-name-input')).toBeVisible();
+}
 
-  execFileSync('npx', ['--yes', 'supabase', 'db', 'query',
-    `update public.memberships set role = 'write' where congregation_id = '${congregationId}'`], { stdio: 'ignore' });
+async function enterCongregation(page, { name, congregation }) {
+  await page.getByTestId('initial-name-input').fill(name);
+  await page.getByTestId('initial-congregation-input').fill(congregation);
+  await page.getByTestId('initial-enter-button').click();
+}
+
+async function createCongregation(page, { memberName, congregationName, email }) {
+  await openApp(page);
+  await enterCongregation(page, { name: memberName, congregation: congregationName });
+  await expect(page.getByText(`A paz de Deus, ${memberName}. Você é o primeiro a entrar na ${congregationName}.`)).toBeVisible();
+  await page.getByTestId('create-congregation-email-input').fill(email);
+  await page.getByTestId('create-congregation-submit').click();
+  await expect(page.getByTestId('service-type-trigger')).toBeVisible();
+}
+
+async function openDrawerItem(page, testId) {
+  await page.getByTestId('open-drawer').click();
+  await page.getByTestId(testId).click();
+}
+
+async function closeSheet(page, sheetTestId) {
+  await page.getByTestId(sheetTestId).getByText('Fechar', { exact: true }).click();
+  await expect(page.getByTestId(sheetTestId)).toHaveCount(0);
+}
+
+async function issueInvite(page, role) {
+  await openDrawerItem(page, 'drawer-invite');
+  await expect(page.getByTestId('invite-sheet')).toBeVisible();
+  await page.getByTestId(`invite-option-${role}`).click();
+  const code = (await page.getByTestId('invite-issued-code').innerText()).trim();
+  expect(code).toMatch(/^[0-9a-f]{48}$/);
+  await expect(page.getByTestId('invite-issued-link')).toHaveText(`?invite=${code}`);
+  await closeSheet(page, 'invite-sheet');
+  return code;
+}
+
+async function redeemInvite(page, { code, name }) {
+  await page.goto(`/?invite=${code}`);
+  await expect(page.getByTestId('redeem-invite-sheet')).toBeVisible();
+  await expect(page.getByTestId('redeem-invite-code')).toHaveValue(code);
+  // A deep link auto-accepts once the name is informed.
+  await page.getByTestId('redeem-invite-name').fill(name);
+  await expect(page.getByTestId('redeem-invite-sheet')).toHaveCount(0);
+}
+
+const destinationForRole = { read: /\/history$/, write: /\/launch$/, admin: /\/launch$/ };
+
+/** Issues a real admin invite and redeems it in the given fresh page. */
+async function joinWithInvite(page, adminPage, { role, name }) {
+  const code = await issueInvite(adminPage, role);
+  await redeemInvite(page, { code, name });
+  await expect(page).toHaveURL(destinationForRole[role]);
+  return code;
+}
+
+async function mailTo(request, address) {
+  const list = await (await request.get(`${mailpit}/api/v1/messages`)).json();
+  const message = list.messages.find((item) => item.To.some((to) => to.Address === address));
+  expect(message, `mail sent to ${address}`).toBeTruthy();
+  return (await request.get(`${mailpit}/api/v1/message/${message.ID}`)).json();
+}
+
+function confirmationLink(mail) {
+  const match = mail.Text.match(/https?:\/\/[^\s)]+\/auth\/v1\/verify[^\s)]+/);
+  expect(match, 'confirmation link in the mail').toBeTruthy();
+  return match[0];
+}
+
+test('Tela 1 suggests the congregation, joins by exact and normalized name, and opens creation for an unknown one', async ({ page }) => {
+  await openApp(page);
+  await page.getByTestId('initial-name-input').fill('Leitora E2E');
+  await page.getByTestId('initial-congregation-input').fill('Comum de Ver');
+  const suggestion = page.getByTestId(`congregation-suggestion-${congregationId}`);
+  await expect(suggestion).toBeVisible();
+  await expect(suggestion).toContainText(fixtureCongregation);
+  await suggestion.click();
+  await expect(page.getByTestId('initial-congregation-input')).toHaveValue(fixtureCongregation);
+
+  await page.getByTestId('initial-enter-button').click();
+  await expect(page).toHaveURL(/\/history$/);
+  await expect(page.getByText('Leitora E2E · Leitura')).toBeVisible();
+  await expect(page.getByText('Entrada confirmada com acesso de leitura.')).toBeVisible();
+
+  await openDrawerItem(page, 'drawer-leave');
+  await expect(page.getByTestId('initial-name-input')).toBeVisible();
+
+  // The exact match normalizes case and accents, so this joins the same Comum.
+  await page.getByTestId('initial-name-input').fill('Leitora Normalizada');
+  await page.getByTestId('initial-congregation-input').fill('comum de verificacao');
+  await page.getByTestId('initial-enter-button').click();
+  await expect(page).toHaveURL(/\/history$/);
+  await expect(page.getByText('Leitora Normalizada · Leitura')).toBeVisible();
+
+  await openDrawerItem(page, 'drawer-leave');
+  await expect(page.getByTestId('initial-name-input')).toBeVisible();
+
+  // An unknown name opens Tela 2 with the typed values preserved.
+  const unknown = `Comum Inexistente ${uniqueSuffix()}`;
+  await page.getByTestId('initial-name-input').fill('Novo Admin');
+  await page.getByTestId('initial-congregation-input').fill(unknown);
+  await page.getByTestId('initial-enter-button').click();
+  await expect(page).toHaveURL(/\/create-congregation\?/);
+  await expect(page.getByText(`A paz de Deus, Novo Admin. Você é o primeiro a entrar na ${unknown}.`)).toBeVisible();
+  await expect(page.getByTestId('create-congregation-email-input')).toBeVisible();
+
+  await page.getByTestId('create-congregation-back').click();
+  await expect(page.getByTestId('initial-name-input')).toHaveValue('Novo Admin');
+});
+
+test('First user creates a congregation with only an e-mail and lands on Quick Launch', async ({ page }) => {
+  const congregationName = `Comum Nova ${uniqueSuffix()}`;
+  const email = `admin-${uniqueSuffix()}@example.com`;
+
+  await openApp(page);
+  await enterCongregation(page, { name: 'Admin Nova', congregation: congregationName });
+  await expect(page).toHaveURL(/\/create-congregation\?/);
+  await expect(page.getByText('Como primeiro usuário você terá acesso total.')).toBeVisible();
+
+  // City is optional: Tela 2 has no city field and the creation still succeeds.
+  await page.getByTestId('create-congregation-email-input').fill(email);
+  await page.getByTestId('create-congregation-submit').click();
+  await expect(page).toHaveURL(/\/launch$/);
+  await expect(page.getByText('Admin Nova · Admin')).toBeVisible();
+  await expect(page.getByText(congregationName).first()).toBeVisible();
+});
+
+test('Quick Launch validates song ranges, advances the position and marks the last execution for rehearsal', async ({ page }) => {
+  const suffix = uniqueSuffix();
+  await createCongregation(page, {
+    memberName: 'Admin Launch',
+    congregationName: `Comum Launch ${suffix}`,
+    email: `launch-${suffix}@example.com`,
+  });
+  await page.getByTestId('service-date').fill('2026-12-04');
+
+  await page.getByTestId('service-type-trigger').click();
+  await expect(page.getByTestId('service-type-sheet')).toBeVisible();
+  for (const type of ['official', 'youth', 'communion']) {
+    await expect(page.getByTestId(`service-type-${type}`)).toBeVisible();
+  }
+  await page.getByTestId('service-type-youth').click();
+  await expect(page.getByTestId('service-type-sheet')).toHaveCount(0);
+  await expect(page.getByTestId('service-type-trigger')).toContainText('Reunião de Jovens e Menores');
+
+  const songInput = page.getByTestId('song-input');
+  await songInput.fill('481');
+  await page.getByTestId('submit-performance').click();
+  await expect(page.getByTestId('song-validation-error')).toHaveText('Use um Hino de 1 a 480.');
+  await expect(songInput).toHaveValue('481');
+  await expect(songInput).toBeFocused();
+
+  await page.getByTestId('song-kind-trigger').click();
+  await page.getByTestId('song-kind-chorus').click();
+  await songInput.fill('7');
+  await page.getByTestId('submit-performance').click();
+  await expect(page.getByTestId('song-validation-error')).toHaveText('Use um Coro de 1 a 6.');
+
+  await songInput.fill('3');
+  await page.getByTestId('submit-performance').click();
+  await expect(page.getByText('Execução registrada.').first()).toBeVisible();
+  await expect(songInput).toHaveValue('');
+  await expect(songInput).toBeFocused();
+  await expect(page.getByTestId('position-trigger')).toContainText('Posição: 1');
+
+  await page.getByTestId('song-kind-trigger').click();
+  await page.getByTestId('song-kind-hymn').click();
+  await songInput.fill('480');
+  await page.getByTestId('submit-performance').click();
+  await expect(page.getByTestId('position-trigger')).toContainText('Posição: 2');
+
+  await expect(page.getByTestId('mark-rehearsal-button')).toContainText('Marcar [480] para ensaio');
+  await page.getByTestId('mark-rehearsal-button').click();
+  await page.getByTestId('rehearsal-save-button').click();
+  await expect(page.getByTestId('rehearsal-error')).toHaveText('Informe o motivo do ensaio.');
+  await page.getByTestId('rehearsal-reason-input').fill('Ritmo lento na segunda estrofe');
+  await page.getByTestId('rehearsal-save-button').click();
+  await expect(page.getByTestId('rehearsal-confirmation')).toHaveText('Marcado para ensaio: 480.');
+});
+
+test('Ensaio Mensal lets writers complete and reopen items and hides controls from readers', async ({ page, browser }) => {
+  const suffix = uniqueSuffix();
+  await createCongregation(page, {
+    memberName: 'Admin Ensaio',
+    congregationName: `Comum Ensaio ${suffix}`,
+    email: `ensaio-${suffix}@example.com`,
+  });
+
+  await openDrawerItem(page, 'drawer-rehearsal');
+  await expect(page.getByText('Ensaio Mensal')).toBeVisible();
+  await page.getByTestId('rehearsal-add-button').click();
+  await expect(page.getByTestId('rehearsal-add-sheet')).toBeVisible();
+  await page.getByTestId('rehearsal-add-number').fill('25');
+  await page.getByTestId('rehearsal-add-reason').fill('Entrada atrasada');
+  await page.getByTestId('rehearsal-add-save').click();
+  await expect(page.getByText('Entrada atrasada')).toBeVisible();
+
+  await page.locator('[data-testid^="rehearsal-resolve-"]').click();
+  await expect(page.getByText('25 concluído.')).toBeVisible();
+  await page.locator('[data-testid^="rehearsal-reopen-"]').click();
+  await expect(page.getByText('25 reaberto.')).toBeVisible();
+
+  const context = await browser.newContext();
+  const reader = await context.newPage();
+  await joinWithInvite(reader, page, { role: 'read', name: 'Leitor Ensaio' });
+  await openDrawerItem(reader, 'drawer-rehearsal');
+  await expect(reader.getByText('Entrada atrasada')).toBeVisible();
+  await expect(reader.getByTestId('rehearsal-add-button')).toHaveCount(0);
+  await expect(reader.locator('[data-testid^="rehearsal-resolve-"]')).toHaveCount(0);
+  await expect(reader.locator('[data-testid^="rehearsal-reopen-"]')).toHaveCount(0);
+  await context.close();
+});
+
+test('History filters by date and type, edits, removes/restores and marks items, and hides controls from readers', async ({ page, browser }) => {
+  const suffix = uniqueSuffix();
+  await createCongregation(page, {
+    memberName: 'Admin Histórico',
+    congregationName: `Comum Histórico ${suffix}`,
+    email: `historico-${suffix}@example.com`,
+  });
+
+  await page.getByTestId('service-date').fill('2026-12-04');
+  await page.getByTestId('service-type-trigger').click();
+  await page.getByTestId('service-type-official').click();
+  await page.getByTestId('position-trigger').click();
+  await page.getByTestId('position-hymn_1').click();
+  await page.getByTestId('song-input').fill('12');
+  await page.getByTestId('submit-performance').click();
+  await expect(page.getByTestId('song-input')).toHaveValue('');
+
+  await page.getByTestId('service-date').fill('2026-12-11');
+  await page.getByTestId('service-type-trigger').click();
+  await page.getByTestId('service-type-youth').click();
+  await page.getByTestId('song-input').fill('34');
+  await page.getByTestId('submit-performance').click();
+  await expect(page.getByTestId('song-input')).toHaveValue('');
+
+  await openDrawerItem(page, 'drawer-history');
+  await page.getByTestId('history-date').fill('2026-12-04');
+  await expect(page.getByText('04/12/2026 · Culto Oficial')).toBeVisible();
+  await expect(page.getByText('11/12/2026 · Reunião de Jovens e Menores')).toHaveCount(0);
+  await page.getByTestId('history-date-clear').click();
+  await page.getByTestId('history-service-type-youth').click();
+  await expect(page.getByText('11/12/2026 · Reunião de Jovens e Menores')).toBeVisible();
+  await expect(page.getByText('04/12/2026 · Culto Oficial')).toHaveCount(0);
+  await page.getByTestId('history-service-type-all').click();
+
+  await page.getByTestId('history-date').fill('2026-12-04');
+  await page.locator('[data-testid^="history-edit-"]').click();
+  await expect(page.getByTestId('history-edit-sheet')).toBeVisible();
+  await page.getByTestId('history-edit-number').fill('13');
+  await page.getByTestId('history-edit-save').click();
+  await expect(page.getByText('1. 13 · Hino 1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Execução corrigida.')).toBeVisible();
+
+  await page.locator('[data-testid^="history-remove-"]').click();
+  await expect(page.getByText('Removido: 1. 13 · Hino 1')).toBeVisible();
+  await page.locator('[data-testid^="history-restore-"]').click();
+  await expect(page.getByText('1. 13 · Hino 1', { exact: true })).toBeVisible();
+
+  await page.locator('[data-testid^="history-rehearsal-"]').click();
+  await expect(page.getByTestId('history-rehearsal-sheet')).toBeVisible();
+  await page.getByTestId('history-rehearsal-reason').fill('Refazer o refrão');
+  await page.getByTestId('history-rehearsal-save').click();
+  await expect(page.getByText('13 marcado para ensaio.')).toBeVisible();
+
+  const context = await browser.newContext();
+  const reader = await context.newPage();
+  await joinWithInvite(reader, page, { role: 'read', name: 'Leitor Histórico' });
+  await expect(reader.getByText('Leitor Histórico · Leitura')).toBeVisible();
+  await expect(reader.getByText('1. 13 · Hino 1', { exact: true })).toBeVisible();
+  await expect(reader.locator('[data-testid^="history-edit-"]')).toHaveCount(0);
+  await expect(reader.locator('[data-testid^="history-remove-"]')).toHaveCount(0);
+  await expect(reader.locator('[data-testid^="history-rehearsal-"]')).toHaveCount(0);
+  await expect(reader.locator('[data-testid^="history-service-toggle-"]')).toHaveCount(0);
+  await context.close();
+});
+
+test('Admin invite is redeemed in a fresh context and routes by the invited role', async ({ page, browser }) => {
+  const suffix = uniqueSuffix();
+  await createCongregation(page, {
+    memberName: 'Admin Convite',
+    congregationName: `Comum Convite ${suffix}`,
+    email: `convite-${suffix}@example.com`,
+  });
+
+  // Deep link + admin role: the invite code comes from the URL.
+  const adminContext = await browser.newContext();
+  const adminInvited = await adminContext.newPage();
+  await joinWithInvite(adminInvited, page, { role: 'admin', name: 'Convidado Admin' });
+  await expect(adminInvited.getByText('Convidado Admin · Admin')).toBeVisible();
+  await adminContext.close();
+
+  // Manual redemption: the code is pasted into the sheet opened on Tela 1.
+  const readContext = await browser.newContext();
+  const readInvited = await readContext.newPage();
+  const readCode = await issueInvite(page, 'read');
+  await openApp(readInvited);
+  await readInvited.getByTestId('initial-invite').click();
+  await expect(readInvited.getByTestId('redeem-invite-sheet')).toBeVisible();
+  await readInvited.getByTestId('redeem-invite-code').fill(readCode);
+  await readInvited.getByTestId('redeem-invite-name').fill('Convidada Leitura');
+  await readInvited.getByTestId('redeem-invite-submit').click();
+  await expect(readInvited.getByTestId('redeem-invite-sheet')).toHaveCount(0);
+  await expect(readInvited).toHaveURL(/\/history$/);
+  await expect(readInvited.getByText('Convidada Leitura · Leitura')).toBeVisible();
+  await readContext.close();
+});
+
+test('Invite deep link keeps the sheet without a name and joins once it is informed', async ({ page, browser }) => {
+  const suffix = uniqueSuffix();
+  await createCongregation(page, {
+    memberName: 'Admin Deep Link',
+    congregationName: `Comum Deep Link ${suffix}`,
+    email: `deep-link-${suffix}@example.com`,
+  });
+  const code = await issueInvite(page, 'read');
+
+  const context = await browser.newContext();
+  const invited = await context.newPage();
+  await invited.goto(`/?invite=${code}`);
+  await expect(invited.getByTestId('redeem-invite-sheet')).toBeVisible();
+  await expect(invited.getByTestId('redeem-invite-code')).toHaveValue(code);
+  // Without a name the sheet stays open: the UX spec wants the member name.
+  await expect(invited.getByTestId('redeem-invite-name')).toHaveValue('');
+  await expect(invited).toHaveURL(new RegExp(`/\\?invite=${code}$`));
+
+  await invited.getByTestId('redeem-invite-name').fill('Convidada Deep Link');
+  await expect(invited.getByTestId('redeem-invite-sheet')).toHaveCount(0);
+  await expect(invited).toHaveURL(/\/history$/);
+  await expect(invited.getByText('Convidada Deep Link · Leitura')).toBeVisible();
+  await context.close();
+});
+
+test('Reader role is redirected away from Quick Launch', async ({ page, browser }) => {
+  const suffix = uniqueSuffix();
+  await createCongregation(page, {
+    memberName: 'Admin RBAC',
+    congregationName: `Comum RBAC ${suffix}`,
+    email: `rbac-${suffix}@example.com`,
+  });
+
+  const context = await browser.newContext();
+  const reader = await context.newPage();
+  await joinWithInvite(reader, page, { role: 'read', name: 'Leitora RBAC' });
+  await expect(reader).toHaveURL(/\/history$/);
+
+  await reader.goto('/launch');
+  await expect(reader).toHaveURL(/\/history$/);
+  await expect(reader.getByTestId('song-input')).toHaveCount(0);
+  await expect(reader.getByTestId('service-type-trigger')).toHaveCount(0);
+  await expect(reader.getByTestId('submit-performance')).toHaveCount(0);
+  await context.close();
+});
+
+test('Account link lets a fresh context sign in with the saved e-mail and password', async ({ page, browser }) => {
+  const suffix = uniqueSuffix();
+  const email = `conta-${suffix}@example.com`;
+  const congregationName = `Comum Conta ${suffix}`;
+  const password = 'senha-e2e-123';
+
+  await createCongregation(page, { memberName: 'Admin Conta', congregationName, email });
+  await openDrawerItem(page, 'drawer-account');
+  await expect(page.getByTestId('account-link-sheet')).toBeVisible();
+  // Google stays hidden while EXPO_PUBLIC_GOOGLE_OAUTH_ENABLED is not 'true'.
+  await expect(page.getByTestId('account-link-google')).toHaveCount(0);
+  await page.getByTestId('account-link-email').fill(email);
+  await page.getByTestId('account-link-password').fill(password);
+  await page.getByTestId('drawer-account-link').click();
+  await expect(page.getByText(/Confirme o e-mail/).first()).toBeVisible();
+
+  // Confirm the change through the real e-mail link delivered to Mailpit.
+  const mail = await mailTo(page.request, email);
+  await page.goto(confirmationLink(mail));
+
+  const context = await browser.newContext();
+  const fresh = await context.newPage();
+  await fresh.goto('/');
+  await fresh.getByTestId('initial-have-account').click();
+  await expect(fresh.getByTestId('sign-in-sheet')).toBeVisible();
+  await expect(fresh.getByTestId('sign-in-google')).toHaveCount(0);
+  await fresh.getByTestId('sign-in-email').fill(email);
+  await fresh.getByTestId('sign-in-password').fill(password);
+  await fresh.getByTestId('sign-in-submit').click();
+  await expect(fresh).toHaveURL(/\/launch$/);
+  await expect(fresh.getByText('Admin Conta · Admin')).toBeVisible();
+  await expect(fresh.getByText(congregationName).first()).toBeVisible();
+  await context.close();
+});
+
+test('Verified sign-in on another device recovers the membership by e-mail', async ({ page, browser }) => {
+  const suffix = uniqueSuffix();
+  const email = `recupera-${suffix}@example.com`;
+  await createCongregation(page, {
+    memberName: 'Admin Original',
+    congregationName: `Comum Recuperação ${suffix}`,
+    email,
+  });
+
+  // A different auth account with the same verified e-mail (another device).
+  const context = await browser.newContext();
+  const fresh = await context.newPage();
+  await fresh.goto('/');
+  await fresh.getByTestId('initial-have-account').click();
+  await fresh.getByTestId('sign-in-mode-magic').click();
+  await fresh.getByTestId('sign-in-email').fill(email);
+  await fresh.getByTestId('sign-in-submit').click();
+  await expect(fresh.getByText(/Link de acesso enviado/).first()).toBeVisible();
+
+  const mail = await mailTo(fresh.request, email);
+  await fresh.goto(confirmationLink(mail));
+  await expect(fresh.getByText('Conta recuperada. Seu histórico voltou.').first()).toBeVisible();
+  await expect(fresh).toHaveURL(/\/launch$/);
+  await expect(fresh.getByText('Admin Original · Admin')).toBeVisible();
+  await context.close();
+});
+
+test('Access requests are approved in Members, the last admin cannot leave, and the promoted member can', async ({ page, browser }) => {
+  const suffix = uniqueSuffix();
+  await createCongregation(page, {
+    memberName: 'Admin Chefe',
+    congregationName: `Comum Acesso ${suffix}`,
+    email: `acesso-${suffix}@example.com`,
+  });
+
+  const context = await browser.newContext();
+  const member = await context.newPage();
+  await joinWithInvite(member, page, { role: 'read', name: 'Membro Pedinte' });
+
+  await openDrawerItem(member, 'drawer-request-access');
+  await expect(member.getByTestId('access-request-sheet')).toBeVisible();
+  await member.getByTestId('access-request-option-admin').click();
+  await expect(member.getByText('Solicitação de Admin enviada ao Admin.')).toBeVisible();
+  await closeSheet(member, 'access-request-sheet');
+
   await page.reload();
-  await expect(page.getByText('Participante · Escrita')).toBeVisible();
+  await openDrawerItem(page, 'drawer-leave');
+  await expect(page.getByText('Você é o último admin desta Comum Congregação. Promova outro membro a admin antes de sair.').first()).toBeVisible();
+  await page.getByTestId('close-drawer').click();
+
+  await page.reload();
+  await openDrawerItem(page, 'drawer-members');
+  await expect(page.getByText(/solicitou Admin/)).toBeVisible();
+  await page.getByText('Aprovar Admin', { exact: true }).click();
+  await expect(page.getByText('Solicitação aprovada.').first()).toBeVisible();
+
+  await member.reload();
+  await expect(member.getByText('Membro Pedinte · Admin')).toBeVisible();
+  await openDrawerItem(member, 'drawer-leave');
+  await expect(member.getByTestId('initial-name-input')).toBeVisible();
+  await context.close();
+});
+
+test('A lost response keeps the draft and retries the original context without duplicating', async ({ page }) => {
+  const suffix = uniqueSuffix();
+  await createCongregation(page, {
+    memberName: 'Admin Retry',
+    congregationName: `Comum Retry ${suffix}`,
+    email: `retry-${suffix}@example.com`,
+  });
 
   const requests = [];
   await page.route('**/rest/v1/rpc/append_performance', async (route) => {
@@ -27,66 +490,76 @@ test('anonymous member requests writing and safely retries an execution after co
   });
 
   await page.getByTestId('service-date').fill('2026-12-04');
+  await page.getByTestId('service-type-trigger').click();
   await page.getByTestId('service-type-official').click();
+  await page.getByTestId('position-trigger').click();
   await page.getByTestId('position-hymn_1').click();
   await page.getByTestId('song-input').fill('12');
   await page.getByTestId('submit-performance').click();
   await expect(page.getByText(/Falha ao salvar\. O rascunho foi mantido:/)).toBeVisible();
-  await expect(page.getByText('Rascunho pendente: 12 · Oficial em 2026-12-04 · Hino 1')).toBeVisible();
+  await expect(page.getByText('Rascunho pendente: 12 · Culto Oficial em 2026-12-04 · Hino 1')).toBeVisible();
 
+  // Change the screen context: the retry must still send the original draft.
   await page.getByTestId('service-date').fill('2026-12-11');
+  await page.getByTestId('service-type-trigger').click();
   await page.getByTestId('service-type-youth').click();
+  await page.getByTestId('position-trigger').click();
   await page.getByTestId('position-closing').click();
   await page.getByTestId('retry-performance').click();
-  await expect(page.getByText('Execução registrada.')).toBeVisible();
+  await expect(page.getByText('Execução registrada.').first()).toBeVisible();
 
   expect(requests).toEqual([
     { target_date: '2026-12-04', target_type: 'official', song_kind: 'hymn', song_number: 12, liturgical_position: 'hymn_1', submission_id: expect.any(String) },
     { target_date: '2026-12-04', target_type: 'official', song_kind: 'hymn', song_number: 12, liturgical_position: 'hymn_1', submission_id: requests[0].submission_id },
   ]);
 
+  await openDrawerItem(page, 'drawer-history');
   await page.getByTestId('history-date').fill('2026-12-04');
-  await page.getByTestId('history-service-type-official').click();
   await expect(page.getByText('1. 12 · Hino 1', { exact: true })).toHaveCount(1);
-  await page.getByTestId('history-date').fill('2026-12-11');
-  await page.getByTestId('history-service-type-youth').click();
-  await expect(page.getByText('1. 12 · Encerramento', { exact: true })).toHaveCount(0);
 });
 
-test('two writable app sessions append concurrently with unique ordered performances', async ({ browser }) => {
-  const first = await browser.newPage();
-  const second = await browser.newPage();
-  for (const page of [first, second]) {
-    await page.goto('/');
-    await page.getByTestId('start-anonymous').click();
-    await expect(page.getByText('Sessão anônima iniciada.')).toBeVisible();
-    await page.getByTestId('discover-congregations').click();
-    await page.getByTestId(`join-congregation-${congregationId}`).click();
-    await expect(page.getByText('Participante · Leitura')).toBeVisible();
+test('Two writable sessions append concurrently with unique ordered performances', async ({ browser }) => {
+  const firstContext = await browser.newContext();
+  const secondContext = await browser.newContext();
+  const first = await firstContext.newPage();
+  const second = await secondContext.newPage();
+
+  for (const [page, name] of [[first, 'Concorrente A'], [second, 'Concorrente B']]) {
+    await openApp(page);
+    await enterCongregation(page, { name, congregation: fixtureCongregation });
+    await expect(page).toHaveURL(/\/history$/);
   }
+  // Fixture: the local workflow has no admin inbox to promote through the UI.
   execFileSync('npx', ['--yes', 'supabase', 'db', 'query',
     `update public.memberships set role = 'write' where congregation_id = '${congregationId}'`], { stdio: 'ignore' });
   await Promise.all([first.reload(), second.reload()]);
-  await expect(first.getByText('Participante · Escrita')).toBeVisible();
-  await expect(second.getByText('Participante · Escrita')).toBeVisible();
 
+  for (const page of [first, second]) {
+    await expect(page.getByText(/· Escrita/)).toBeVisible();
+    await openDrawerItem(page, 'drawer-launch');
+  }
   for (const [page, song, position] of [[first, '31', 'hymn_1'], [second, '32', 'hymn_2']]) {
     await page.getByTestId('service-date').fill('2026-12-05');
+    await page.getByTestId('service-type-trigger').click();
     await page.getByTestId('service-type-official').click();
+    await page.getByTestId('position-trigger').click();
     await page.getByTestId(`position-${position}`).click();
     await page.getByTestId('song-input').fill(song);
   }
   await Promise.all([first.getByTestId('submit-performance').click(), second.getByTestId('submit-performance').click()]);
-  await expect(first.getByText('Execução registrada.')).toBeVisible();
-  await expect(second.getByText('Execução registrada.')).toBeVisible();
+  for (const page of [first, second]) {
+    await expect(page.getByText('Execução registrada.').first()).toBeVisible();
+  }
 
-  await first.reload();
-  await expect(first.getByText('Participante · Escrita')).toBeVisible();
-  await first.getByTestId('history-date').fill('2026-12-05');
-  await first.getByTestId('history-service-type-official').click();
-  const rows = first.getByText(/^[12]\. (31|32) · Hino [12]$/);
-  await expect.poll(async () => rows.allTextContents()).toHaveLength(2);
-  const history = await rows.allTextContents();
-  expect(history.map((row) => Number(row.match(/^(\d+)/)?.[1])).sort()).toEqual([1, 2]);
-  expect(history.map((row) => row.match(/\. (\d+) /)?.[1]).sort()).toEqual(['31', '32']);
+  for (const page of [first, second]) {
+    await openDrawerItem(page, 'drawer-history');
+    await page.getByTestId('history-date').fill('2026-12-05');
+    const rows = page.getByText(/^[12]\. (31|32) · Hino [12]$/);
+    await expect.poll(async () => rows.allTextContents()).toHaveLength(2);
+    const history = await rows.allTextContents();
+    expect(history.map((row) => Number(row.match(/^(\d+)/)?.[1])).sort()).toEqual([1, 2]);
+    expect(history.map((row) => row.match(/\. (\d+) /)?.[1]).sort()).toEqual(['31', '32']);
+  }
+  await firstContext.close();
+  await secondContext.close();
 });
