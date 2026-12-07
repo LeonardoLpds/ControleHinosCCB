@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { Text } from '@/components/ui/typography';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
-import { Button, Caption, Field, Heading, Notice, Page } from '@/components/ui-kit';
+import { Button, Notice, Page, TextField } from '@/components/kit';
 import { useSession } from '@/context/session-context';
 import { isValidEmail, normalizeEmail } from '@/lib/email-validation';
 
@@ -44,21 +44,20 @@ export default function CreateCongregationScreen() {
   }
 
   return <Page width="form" edges={['top', 'bottom']}>
-    <Pressable
-      testID="create-congregation-back"
-      accessibilityRole="button"
+    <Button
+      label="← Voltar"
+      variant="text"
       accessibilityLabel="Voltar"
+      testID="create-congregation-back"
+      className="self-start"
       onPress={() => router.back()}
-      style={styles.back}
-    >
-      <Text className="text-accent text-[22px]">←</Text>
-    </Pressable>
-    <Heading>Nova Comum Congregação</Heading>
+    />
+    <Text accessibilityRole="header" className="text-[28px] font-semibold text-text">Nova Comum Congregação</Text>
     {message ? <Notice>{message}</Notice> : null}
-    <Caption>{greeting}</Caption>
-    <Caption>Como primeiro usuário você terá acesso total.</Caption>
-    <View style={styles.form}>
-      <Field
+    <Text className="text-[15px] leading-[22px] text-textSecondary">{greeting}</Text>
+    <Text className="text-[15px] leading-[22px] text-textSecondary">Como primeiro usuário você terá acesso total.</Text>
+    <View className="mt-2 gap-3">
+      <TextField
         label="E-mail"
         testID="create-congregation-email-input"
         value={email}
@@ -74,8 +73,3 @@ export default function CreateCongregationScreen() {
     </View>
   </Page>;
 }
-
-const styles = StyleSheet.create({
-  back: { alignSelf: 'flex-start', paddingVertical: 4, paddingRight: 12 },
-  form: { gap: 12, marginTop: 8 },
-});

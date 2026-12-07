@@ -6,7 +6,7 @@ import { useSession } from '@/context/session-context';
 import { isLastAdmin } from '@/lib/access-requests';
 import { isAdmin, roleLabels } from '@/lib/rbac';
 import { supabase } from '@/lib/supabase';
-import { Button, Card, Notice, Page, PickerRow, uiStyles } from '@/components/ui-kit';
+import { Button, Card, Chip, Notice, Page } from '@/components/kit';
 
 const memberRoleOptions = [
   ['read', roleLabels.read],
@@ -29,13 +29,13 @@ export default function MembersScreen() {
 
   return <Page>
     {message ? <Notice>{message}</Notice> : null}
-    {busy ? <Text style={uiStyles.body} className="text-text">Processando…</Text> : null}
+    {busy ? <Text className="text-[15px] leading-[22px] text-text">Processando…</Text> : null}
     {lastAdmin ? <Notice>Você é o único admin desta Comum Congregação. Promova outro membro antes de sair, ser removido ou mudar seu próprio papel.</Notice> : null}
 
     <Card title="Solicitações de acesso pendentes">
-      {requests.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhuma solicitação pendente.</Text> : null}
-      {requests.map((request) => <View key={request.id} style={uiStyles.row} className="border-t border-border">
-        <Text style={uiStyles.body} className="text-text">
+      {requests.length === 0 ? <Text className="text-[15px] leading-[22px] text-text">Nenhuma solicitação pendente.</Text> : null}
+      {requests.map((request) => <View key={request.id} className="gap-2 border-t border-border pt-2.5">
+        <Text className="text-[15px] leading-[22px] text-text">
           {`Membro ${request.user_id.slice(0, 8)} solicitou ${roleLabels[request.requested_role]}`}
         </Text>
         <Button
@@ -45,7 +45,7 @@ export default function MembersScreen() {
         />
         <Button
           label="Recusar"
-          secondary
+          variant="secondary"
           testID={`access-refuse-${request.id}`}
           onPress={() => rpc('review_write_request', { request_id: request.id, approve: false }, 'Solicitação recusada.')}
         />
@@ -53,26 +53,29 @@ export default function MembersScreen() {
     </Card>
 
     <Card title="Membros da Comum Congregação">
-      {members.map((member) => <View key={member.user_id} style={uiStyles.row} className="border-t border-border">
-        <Text style={uiStyles.body} className="text-text">
+      {members.map((member) => <View key={member.user_id} className="gap-2 border-t border-border pt-2.5">
+        <Text className="text-[15px] leading-[22px] text-text">
           {`${member.display_name} · ${roleLabels[member.role]}${member.user_id === currentUserId ? ' (você)' : ''}`}
         </Text>
         {member.user_id === currentUserId ? null : <>
-          <PickerRow
-            testIDPrefix={`member-role-${member.user_id}`}
-            values={memberRoleOptions}
-            selected={member.role}
-            onSelect={(newRole) => rpc('set_member_role', { target_user: member.user_id, new_role: newRole }, 'Papel atualizado.')}
-          />
+          <View className="flex-row flex-wrap gap-2">
+            {memberRoleOptions.map(([value, label]) => <Chip
+              key={value}
+              label={label}
+              testID={`member-role-${member.user_id}-${value}`}
+              selected={member.role === value}
+              onPress={() => rpc('set_member_role', { target_user: member.user_id, new_role: value }, 'Papel atualizado.')}
+            />)}
+          </View>
           <Button
             label="Remover membro"
-            secondary
+            variant="secondary"
             testID={`member-remove-${member.user_id}`}
             onPress={() => rpc('remove_member', { target_user: member.user_id }, 'Membro removido.')}
           />
         </>}
       </View>)}
-      {members.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhum membro encontrado.</Text> : null}
+      {members.length === 0 ? <Text className="text-[15px] leading-[22px] text-text">Nenhum membro encontrado.</Text> : null}
     </Card>
   </Page>;
 }
