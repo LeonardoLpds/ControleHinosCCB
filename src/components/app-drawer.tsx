@@ -4,15 +4,17 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useSession } from '@/context/session-context';
+import { getAccountLinkLabel } from '@/lib/account-recovery';
 import { drawerItems, roleLabel, type DrawerItemKey } from '@/lib/rbac';
-import { Button, Field, Notice } from '@/components/ui-kit';
+import { Button, Notice } from '@/components/ui-kit';
 import { InviteSheet } from '@/components/invite-sheet';
+import { AccountLinkModal } from '@/components/account-modals';
 
 const mainItems: DrawerItemKey[] = ['launch', 'history', 'rehearsal', 'analytics'];
 const governanceItems: DrawerItemKey[] = ['invite', 'request-access'];
 const accountItems: DrawerItemKey[] = ['account', 'leave'];
 
-type Panel = 'main' | 'request' | 'account';
+type Panel = 'main' | 'request';
 
 export function AppDrawer({ children }: { children: ReactNode }) {
   const {
@@ -24,12 +26,11 @@ export function AppDrawer({ children }: { children: ReactNode }) {
     busy,
     leaveCongregation,
     requestWritingAccess,
-    linkEmail,
   } = useSession();
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<Panel>('main');
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [email, setEmail] = useState('');
+  const [accountOpen, setAccountOpen] = useState(false);
 
   const items = drawerItems(role);
   const close = () => { setOpen(false); setPanel('main'); };
@@ -42,7 +43,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
     analytics: '📊  Analítica (Em breve)',
     invite: '🎟️  Gerar Convite',
     'request-access': '🙋  Solicitar Acesso',
-    account: session?.user.email ? '🔗  Vincular Conta' : '🔗  Criar Conta',
+    account: `🔗  ${getAccountLinkLabel(Boolean(session?.user.email), Boolean(session?.user.is_anonymous))}`,
     leave: '🚪  Sair da Comum',
   };
 
@@ -81,8 +82,8 @@ export function AppDrawer({ children }: { children: ReactNode }) {
       return;
     }
     if (key === 'account') {
-      setEmail(session?.user.email ?? '');
-      setPanel('account');
+      close();
+      setAccountOpen(true);
       return;
     }
     if (key === 'leave') {
@@ -155,16 +156,6 @@ export function AppDrawer({ children }: { children: ReactNode }) {
                 </View>
               ) : null}
 
-              {panel === 'account' ? (
-                <View style={styles.group}>
-                  <Text style={styles.panelTitle}>{session?.user.email ? 'Vincular Conta' : 'Criar Conta'}</Text>
-                  <Text style={styles.panelText}>Vincule um e-mail para recuperar sua conta e manter seu histórico.</Text>
-                  <Field label="E-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-                  <Button label={session?.user.email ? 'Vincular e-mail' : 'Criar conta com e-mail'} testID="drawer-account-link" onPress={() => { void linkEmail(email); }} />
-                  <Button label="Voltar" secondary onPress={() => setPanel('main')} />
-                </View>
-              ) : null}
-
               {busy ? <Text style={styles.panelText}>Processando…</Text> : null}
             </ScrollView>
             <View style={styles.footer}>
@@ -174,6 +165,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
         </View>
       </Modal>
       {inviteOpen ? <InviteSheet visible onClose={() => setInviteOpen(false)} /> : null}
+      {accountOpen ? <AccountLinkModal visible onClose={() => setAccountOpen(false)} /> : null}
     </View>
   );
 }

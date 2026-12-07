@@ -3,13 +3,50 @@ import type { ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { parseSong } from '@/lib/domain';
 import type { Position, ServiceType } from '@/lib/domain';
 import { invokePerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
 import type { Role } from '@/lib/rbac';
-import { normalizeEmail } from '@/lib/email-validation';
+import { isValidEmail, normalizeEmail } from '@/lib/email-validation';
+
+function authRedirectUrl(): string {
+  return Platform.OS === 'web' ? window.location.origin : Linking.createURL('auth/callback');
+}
+
+/**
+ * Reads the session out of the URL returned by the OAuth browser flow on
+ * native, where Supabase cannot inspect the redirect by itself.
+ */
+async function completeOAuthRedirect(url: string): Promise<Error | null> {
+  if (!supabase) return new Error('Supabase não configurado.');
+  const query = url.includes('?') ? url.slice(url.indexOf('?') + 1).split('#')[0] : '';
+  const fragment = url.includes('#') ? url.slice(url.indexOf('#') + 1) : '';
+  const hashParams = new URLSearchParams(fragment);
+  const queryParams = new URLSearchParams(query);
+  const code = queryParams.get('code');
+  const accessToken = hashParams.get('access_token') ?? queryParams.get('access_token');
+  const refreshToken = hashParams.get('refresh_token') ?? queryParams.get('refresh_token');
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    return error ? new Error(error.message) : null;
+  }
+  if (accessToken && refreshToken) {
+    const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    return error ? new Error(error.message) : null;
+  }
+  return new Error('O acesso não retornou uma sessão válida.');
+}
+
+async function openOAuthUrl(url: string | null, redirectTo: string): Promise<Error | null> {
+  if (Platform.OS === 'web') return null;
+  if (!url) return new Error('Não foi possível abrir o acesso.');
+  const result = await WebBrowser.openAuthSessionAsync(url, redirectTo);
+  if (result.type !== 'success' || !result.url) return new Error('Acesso cancelado.');
+  return completeOAuthRedirect(result.url);
+}
 
 export type Membership = { congregation_id: string; role: Role; display_name: string };
 export type MembershipWithCongregation = Membership & { congregationName: string | null };
@@ -36,8 +73,11 @@ type SessionContextValue = {
   load: () => Promise<void>;
   run: (action: () => PromiseLike<unknown>, success: string) => Promise<boolean>;
   startAnonymous: (displayName: string) => Promise<boolean>;
-  sendEmailLink: (email: string, displayName: string) => Promise<boolean>;
-  linkEmail: (email: string) => Promise<boolean>;
+  sendEmailLink: (email: string, displayName?: string) => Promise<boolean>;
+  signInWithPassword: (email: string, password: string) => Promise<boolean>;
+  signInWithGoogle: () => Promise<boolean>;
+  linkAccount: (email: string, password: string) => Promise<boolean>;
+  linkGoogle: () => Promise<boolean>;
   discover: (query: string, city: string) => Promise<Congregation[]>;
   createCongregation: (name: string, city: string | null, memberName: string, memberEmail: string) => Promise<boolean>;
   joinCongregation: (congregationId: string, memberName: string) => Promise<boolean>;
@@ -63,6 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [loadedUserId, setLoadedUserId] = useState<string | null | undefined>(isSupabaseConfigured ? undefined : null);
   const loadSequence = useRef(0);
+  const recoveryAttempted = useRef<string | null>(null);
 
   const userId = session?.user.id ?? null;
   const role = membership?.role ?? null;
@@ -145,6 +186,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let active = true;
     const sync = async () => {
       if (!userId) {
+        recoveryAttempted.current = null;
         setMembership(null);
         setServices([]);
         setPerformances([]);
@@ -159,6 +201,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void sync();
     return () => { active = false; };
   }, [authReady, userId, load]);
+
+  // A verified sign-in (Magic Link, Google or password) on another device has
+  // no membership yet: try to move the one stored under the same e-mail.
+  useEffect(() => {
+    if (!supabase || !session || !userId) return;
+    if (session.user.is_anonymous || !session.user.email_confirmed_at) return;
+    if (loadedUserId !== userId || membership) return;
+    if (recoveryAttempted.current === userId) return;
+    recoveryAttempted.current = userId;
+    let active = true;
+    void (async () => {
+      const { data, error } = await supabase!.rpc('recover_membership_by_verified_email');
+      if (!active) return;
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
+      if (data) {
+        await load();
+        if (active) setMessage('Conta recuperada. Seu histórico voltou.');
+      }
+    })();
+    return () => { active = false; };
+  }, [session, userId, loadedUserId, membership, load]);
 
   const congregationId = membership?.congregation_id;
   useEffect(() => {
@@ -202,31 +268,107 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
-  const sendEmailLink = useCallback(async (email: string, displayName: string) => {
+  const sendEmailLink = useCallback(async (email: string, displayName?: string) => {
     if (!supabase) return false;
-    if (!email.includes('@')) {
+    if (!isValidEmail(email)) {
       setMessage('Informe um e-mail válido.');
       return false;
     }
-    const redirect = Platform.OS === 'web' ? window.location.origin : Linking.createURL('auth/callback');
+    const redirect = authRedirectUrl();
+    const metadata = displayName ? { data: { display_name: displayName } } : {};
     return run(
-      () => supabase!.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: redirect, data: { display_name: displayName || 'Participante' } } }),
-      'Link de acesso enviado. Confirme o e-mail para criar ou recuperar a conta.',
+      () => supabase!.auth.signInWithOtp({ email: normalizeEmail(email), options: { emailRedirectTo: redirect, ...metadata } }),
+      'Link de acesso enviado. Confirme o e-mail para entrar.',
     );
   }, [run]);
 
-  const linkEmail = useCallback(async (email: string) => {
-    if (!supabase || !session) return false;
-    if (!email.includes('@')) {
+  const signInWithPassword = useCallback(async (email: string, password: string) => {
+    if (!supabase) return false;
+    if (!isValidEmail(email)) {
       setMessage('Informe um e-mail válido.');
       return false;
     }
-    const redirect = Platform.OS === 'web' ? window.location.origin : Linking.createURL('auth/callback');
+    if (!password) {
+      setMessage('Informe a senha.');
+      return false;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: normalizeEmail(email), password });
+      if (error) throw error;
+      setSession(data.session);
+      setMessage('Acesso confirmado.');
+      return true;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível entrar. Tente novamente.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const signInWithGoogle = useCallback(async () => {
+    if (!supabase) return false;
+    setBusy(true);
+    setMessage('');
+    try {
+      const redirectTo = authRedirectUrl();
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo, skipBrowserRedirect: Platform.OS !== 'web' },
+      });
+      if (error) throw error;
+      const oauthError = await openOAuthUrl(data.url ?? null, redirectTo);
+      if (oauthError) throw oauthError;
+      setMessage('Acesso com Google confirmado.');
+      return true;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível entrar com Google.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const linkAccount = useCallback(async (email: string, password: string) => {
+    if (!supabase || !session) return false;
+    if (!isValidEmail(email)) {
+      setMessage('Informe um e-mail válido.');
+      return false;
+    }
+    if (!password) {
+      setMessage('Defina uma senha.');
+      return false;
+    }
     return run(
-      () => supabase!.auth.updateUser({ email: email.trim() }, { emailRedirectTo: redirect }),
-      'Confirme o e-mail enviado para vincular sua conta.',
+      () => supabase!.auth.updateUser({ email: normalizeEmail(email), password }, { emailRedirectTo: authRedirectUrl() }),
+      'Confirme o e-mail para concluir o vínculo da conta.',
     );
   }, [run, session]);
+
+  const linkGoogle = useCallback(async () => {
+    if (!supabase || !session) return false;
+    setBusy(true);
+    setMessage('');
+    try {
+      const redirectTo = authRedirectUrl();
+      const { data, error } = await supabase.auth.linkIdentity({
+        provider: 'google',
+        options: { redirectTo, skipBrowserRedirect: Platform.OS !== 'web' },
+      });
+      if (error) throw error;
+      const oauthError = await openOAuthUrl(data.url ?? null, redirectTo);
+      if (oauthError) throw oauthError;
+      setMessage('Conta Google vinculada.');
+      return true;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível vincular o Google.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [session]);
 
   const discover = useCallback(async (query: string, city: string) => {
     if (!supabase) return [];
@@ -367,7 +509,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     run,
     startAnonymous,
     sendEmailLink,
-    linkEmail,
+    signInWithPassword,
+    signInWithGoogle,
+    linkAccount,
+    linkGoogle,
     discover,
     createCongregation,
     joinCongregation,
@@ -379,7 +524,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     saveCorrection,
   }), [
     authReady, dataReady, session, membership, role, services, performances, members, requests,
-    message, busy, load, run, startAnonymous, sendEmailLink, linkEmail, discover, createCongregation,
+    message, busy, load, run, startAnonymous, sendEmailLink, signInWithPassword, signInWithGoogle,
+    linkAccount, linkGoogle, discover, createCongregation,
     joinCongregation, redeemInvitation, leaveCongregation, requestWritingAccess, issueInvitation,
     appendSong, saveCorrection,
   ]);
