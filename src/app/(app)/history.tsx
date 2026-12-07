@@ -23,8 +23,7 @@ import { canWrite } from '@/lib/rbac';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
-import { Button as KitButton, Chip, IconButton } from '@/components/kit';
-import { Button, Field, Notice, Page, PickerRow, uiStyles } from '@/components/ui-kit';
+import { Button, Chip, IconButton, Notice, Page, TextField } from '@/components/kit';
 
 type HistoryTarget = Pick<Performance, 'id' | 'kind' | 'number' | 'position'>;
 
@@ -154,7 +153,7 @@ export default function HistoryScreen() {
         value={dateFilter}
         onChange={setDateFilter}
       />
-      {dateFilter ? <Button label="Limpar data" secondary testID="history-date-clear" onPress={() => setDateFilter('')} /> : null}
+      {dateFilter ? <Button label="Limpar data" variant="secondary" testID="history-date-clear" onPress={() => setDateFilter('')} /> : null}
       {serviceTypeFilters.map(([value, label]) => <Chip
         key={value}
         label={label}
@@ -164,9 +163,9 @@ export default function HistoryScreen() {
       />)}
     </View>
 
-    {groups.map(({ service, performances: rows }) => <View key={service.id} testID={`history-service-${service.id}`} style={uiStyles.service} className="border-t border-border">
+    {groups.map(({ service, performances: rows }) => <View key={service.id} testID={`history-service-${service.id}`} className="gap-2 border-t border-border pt-2.5">
       <View className="flex-row items-center justify-between gap-2">
-        <Text style={uiStyles.serviceTitle} className="flex-1 text-accent">
+        <Text className="flex-1 text-[16px] font-bold text-accent">
           {formatServiceHeading(service)}
         </Text>
         <Text
@@ -177,8 +176,8 @@ export default function HistoryScreen() {
         </Text>
       </View>
 
-      {rows.map((item) => <View key={item.id} style={uiStyles.historyRow}>
-        <Text numberOfLines={1} style={uiStyles.body} className="min-w-0 flex-1 text-text">{formatPerformanceRow(item)}</Text>
+      {rows.map((item) => <View key={item.id} className="min-h-14 flex-row items-center gap-2">
+        <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] leading-[22px] text-text">{formatPerformanceRow(item)}</Text>
         <View className="shrink-0 flex-row items-center">
           {canEdit ? <IconButton
             icon={{ ios: 'pencil', android: 'edit', web: 'edit' }}
@@ -201,11 +200,11 @@ export default function HistoryScreen() {
         </View>
       </View>)}
 
-      {rows.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhuma execução registrada.</Text> : null}
+      {rows.length === 0 ? <Text className="text-[15px] leading-[22px] text-text">Nenhuma execução registrada.</Text> : null}
 
       {canManage ? <Button
         label="Remover Culto"
-        secondary
+        variant="secondary"
         testID={`history-service-remove-${service.id}`}
         onPress={() => removeService(service.id)}
       /> : null}
@@ -223,13 +222,18 @@ export default function HistoryScreen() {
     </View> : null}
 
     <BottomSheet visible={editing !== null} onClose={closeEdit} title="Corrigir execução" testID="history-edit-sheet">
-      <PickerRow
-        testIDPrefix="history-edit-kind"
-        values={[['hymn', 'Hino'], ['chorus', 'Coro']] as const}
-        selected={editKind}
-        onSelect={(value) => { setEditKind(value as SongKind); setEditNumber(''); setEditError(''); }}
-      />
-      <Field
+      <View className="flex-row flex-wrap gap-2">
+        {([['hymn', 'Hino'], ['chorus', 'Coro']] as const).map(([value, label]) => (
+          <Chip
+            key={value}
+            label={label}
+            testID={`history-edit-kind-${value}`}
+            selected={editKind === value}
+            onPress={() => { setEditKind(value); setEditNumber(''); setEditError(''); }}
+          />
+        ))}
+      </View>
+      <TextField
         label={editKind === 'hymn' ? 'Hino (1 a 480)' : 'Coro (1 a 6)'}
         testID="history-edit-number"
         value={editNumber}
@@ -238,20 +242,25 @@ export default function HistoryScreen() {
         inputMode="numeric"
         maxLength={editKind === 'hymn' ? 3 : 1}
       />
-      <PickerRow
-        testIDPrefix="history-edit-position"
-        values={positions.map((value) => [value, positionLabels[value]] as const)}
-        selected={editPosition}
-        onSelect={(value) => setEditPosition(value as Position)}
-      />
+      <View className="flex-row flex-wrap gap-2">
+        {positions.map((value) => (
+          <Chip
+            key={value}
+            label={positionLabels[value]}
+            testID={`history-edit-position-${value}`}
+            selected={editPosition === value}
+            onPress={() => setEditPosition(value)}
+          />
+        ))}
+      </View>
       {editError ? <Text accessibilityRole="alert" testID="history-edit-error" className="text-danger text-[14px]">{editError}</Text> : null}
       <Button label="Salvar correção" testID="history-edit-save" onPress={saveEdit} />
-      <Button label="Cancelar" secondary onPress={closeEdit} />
+      <Button label="Cancelar" variant="secondary" onPress={closeEdit} />
     </BottomSheet>
 
     <BottomSheet visible={rehearsalTarget !== null} onClose={closeRehearsal} title="Marcar para ensaio" testID="history-rehearsal-sheet">
-      {rehearsalTarget ? <Text style={uiStyles.body} className="text-text">{formatPerformanceCode(rehearsalTarget)} · {positionLabels[rehearsalTarget.position]}</Text> : null}
-      <Field
+      {rehearsalTarget ? <Text className="text-[15px] leading-[22px] text-text">{formatPerformanceCode(rehearsalTarget)} · {positionLabels[rehearsalTarget.position]}</Text> : null}
+      <TextField
         label="Motivo"
         testID="history-rehearsal-reason"
         value={rehearsalReason}
@@ -261,7 +270,7 @@ export default function HistoryScreen() {
       />
       {rehearsalError ? <Text accessibilityRole="alert" testID="history-rehearsal-error" className="text-danger text-[14px]">{rehearsalError}</Text> : null}
       <Button label="Salvar" testID="history-rehearsal-save" onPress={saveRehearsal} />
-      <Button label="Cancelar" secondary onPress={closeRehearsal} />
+      <Button label="Cancelar" variant="secondary" onPress={closeRehearsal} />
     </BottomSheet>
 
     <BottomSheet
@@ -270,19 +279,19 @@ export default function HistoryScreen() {
       title={confirmingRemove ? 'Remover execução' : 'Ações'}
       testID="history-actions-sheet"
     >
-      {actionTarget ? <Text style={uiStyles.body} className="text-textSecondary">{formatPerformanceLabel(actionTarget)}</Text> : null}
+      {actionTarget ? <Text className="text-[15px] leading-[22px] text-textSecondary">{formatPerformanceLabel(actionTarget)}</Text> : null}
       {confirmingRemove ? <>
-        <Text style={uiStyles.body} className="text-text">Esta ação não pode ser desfeita.</Text>
-        <KitButton label="Remover" variant="danger" testID="history-confirm-remove" onPress={removePerformance} />
-        <KitButton label="Cancelar" variant="secondary" onPress={() => setConfirmingRemove(false)} />
+        <Text className="text-[15px] leading-[22px] text-text">Esta ação não pode ser desfeita.</Text>
+        <Button label="Remover" variant="danger" testID="history-confirm-remove" onPress={removePerformance} />
+        <Button label="Cancelar" variant="secondary" onPress={() => setConfirmingRemove(false)} />
       </> : <>
-        <KitButton
+        <Button
           label="Remover execução"
           variant="danger"
           testID={actionTarget ? `history-remove-${actionTarget.id}` : undefined}
           onPress={() => setConfirmingRemove(true)}
         />
-        <KitButton label="Cancelar" variant="secondary" onPress={closeActions} />
+        <Button label="Cancelar" variant="secondary" onPress={closeActions} />
       </>}
     </BottomSheet>
   </Page>;

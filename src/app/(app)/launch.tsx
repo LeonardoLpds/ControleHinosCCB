@@ -28,7 +28,7 @@ import {
 } from '@/lib/rehearsal';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
-import { Button, Field, Notice, Page } from '@/components/ui-kit';
+import { Button, Notice, Page, TextField } from '@/components/kit';
 
 const newKey = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
   const random = Math.floor(Math.random() * 16);
@@ -251,7 +251,7 @@ export default function LaunchScreen() {
       <Text className="text-text text-[14px] leading-5">
         Rascunho pendente: {draft.value} · {serviceLabels[draft.serviceType]} em {draft.serviceDate} · {positionLabels[draft.position]}
       </Text>
-      <Button label="Tentar novamente" testID="retry-performance" secondary onPress={retry} />
+      <Button label="Tentar novamente" testID="retry-performance" variant="secondary" onPress={retry} />
     </View> : null}
 
     {rehearsalConfirmation ? <Text accessibilityRole="alert" testID="rehearsal-confirmation" className="text-accent text-[14px] text-center">
@@ -309,7 +309,7 @@ export default function LaunchScreen() {
       title={rehearsalTarget ? `Ensaio · ${formatRehearsalBadge(rehearsalTarget.kind, rehearsalTarget.number)}` : 'Marcar para ensaio'}
       testID="rehearsal-sheet"
     >
-      <Field
+      <TextField
         label="Motivo"
         testID="rehearsal-reason-input"
         value={rehearsalReason}

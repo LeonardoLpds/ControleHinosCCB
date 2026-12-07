@@ -3,7 +3,7 @@ import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import { extractInviteCode } from '@/lib/invites';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { Button, Field, Notice } from '@/components/ui-kit';
+import { Button, Notice, TextField } from '@/components/kit';
 
 type RedeemInviteModalProps = {
   visible: boolean;
@@ -62,12 +62,12 @@ export function RedeemInviteModal({
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Entrar com convite" testID="redeem-invite-sheet">
       <Text className="text-textSecondary text-[14px] leading-5">Cole o link ou o código do convite de uso único.</Text>
-      <Field label="Nome" testID="redeem-invite-name" value={name} onChangeText={setName} autoCapitalize="words" textContentType="name" />
-      <Field label="Código do convite" testID="redeem-invite-code" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} />
+      <TextField label="Nome" testID="redeem-invite-name" value={name} onChangeText={setName} autoCapitalize="words" textContentType="name" />
+      <TextField label="Código do convite" testID="redeem-invite-code" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} />
       {message ? <Notice>{message}</Notice> : null}
       <Button label="Usar convite" testID="redeem-invite-submit" onPress={() => { void submit(); }} />
       {busy ? <Text className="text-textSecondary text-[14px] leading-5">Processando…</Text> : null}
-      <Button label="Fechar" secondary onPress={onClose} />
+      <Button label="Fechar" variant="secondary" onPress={onClose} />
     </BottomSheet>
   );
 }

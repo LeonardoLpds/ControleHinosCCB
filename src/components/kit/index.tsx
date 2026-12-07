@@ -12,8 +12,7 @@ import { contentWidths, pageGutters } from '@/lib/layout';
 import type { ContentWidth } from '@/lib/layout';
 
 /*
- * Thin UI kit built on the "quiet ledger" token classes. The old kit in
- * `ui-kit.tsx` stays untouched until every screen migrates. Every interactive
+ * Thin UI kit built on the "quiet ledger" token classes. Every interactive
  * component here keeps a 44/48 point target, a required accessible name and
  * visible pressed, focused and disabled states.
  */

@@ -5,7 +5,7 @@ import { useSession } from '@/context/session-context';
 import { buildInviteUrl, copyAndShareInvite } from '@/lib/invites';
 import { roleLabels, type Role } from '@/lib/rbac';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { Button } from '@/components/ui-kit';
+import { Button } from '@/components/kit';
 
 const inviteRoles: Role[] = ['read', 'write', 'admin'];
 
@@ -52,7 +52,7 @@ export function InviteSheet({ visible, onClose }: { visible: boolean; onClose: (
           {feedback ? <Text className="text-textSecondary text-[14px] leading-5">{feedback}</Text> : null}
         </View>
       ) : null}
-      <Button label="Fechar" secondary onPress={onClose} />
+      <Button label="Fechar" variant="secondary" onPress={onClose} />
     </BottomSheet>
   );
 }

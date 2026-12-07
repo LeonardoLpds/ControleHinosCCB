@@ -6,7 +6,7 @@ import { getRequestableRoles } from '@/lib/access-requests';
 import type { RequestableRole } from '@/lib/access-requests';
 import { roleLabels } from '@/lib/rbac';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { Button } from '@/components/ui-kit';
+import { Button } from '@/components/kit';
 
 export function AccessRequestSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { role, requestAccess, busy } = useSession();
@@ -36,7 +36,7 @@ export function AccessRequestSheet({ visible, onClose }: { visible: boolean; onC
       </View>
       {options.length === 0 ? <Text className="text-textSecondary text-[14px] leading-5">Você já possui o acesso máximo desta Comum Congregação.</Text> : null}
       {busy ? <Text className="text-textSecondary text-[14px] leading-5">Enviando…</Text> : null}
-      <Button label="Fechar" secondary onPress={onClose} />
+      <Button label="Fechar" variant="secondary" onPress={onClose} />
     </BottomSheet>
   );
 }

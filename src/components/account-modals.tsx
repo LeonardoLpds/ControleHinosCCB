@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import { getAccountLinkLabel, isGoogleOAuthEnabled } from '@/lib/account-recovery';
 import { isValidEmail } from '@/lib/email-validation';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { Button, Field, Notice, PickerRow } from '@/components/ui-kit';
+import { Button, Chip, Notice, TextField } from '@/components/kit';
 
 const signInModes = [['password', 'E-mail + Senha'], ['magic', 'Magic Link']] as const;
 
@@ -32,8 +33,18 @@ export function SignInModal({ visible, onClose }: ModalProps) {
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Já tenho conta" testID="sign-in-sheet">
       <Text className="text-textSecondary text-[14px] leading-5">Entre para recuperar sua Comum Congregação e seu histórico neste aparelho.</Text>
-      <PickerRow values={signInModes} selected={mode} onSelect={setMode} testIDPrefix="sign-in-mode" />
-      <Field
+      <View className="flex-row flex-wrap gap-2">
+        {signInModes.map(([value, label]) => (
+          <Chip
+            key={value}
+            label={label}
+            testID={`sign-in-mode-${value}`}
+            selected={mode === value}
+            onPress={() => setMode(value)}
+          />
+        ))}
+      </View>
+      <TextField
         label="E-mail"
         testID="sign-in-email"
         value={email}
@@ -43,7 +54,7 @@ export function SignInModal({ visible, onClose }: ModalProps) {
         autoCorrect={false}
         textContentType="emailAddress"
       />
-      {mode === 'password' ? <Field
+      {mode === 'password' ? <TextField
         label="Senha"
         testID="sign-in-password"
         value={password}
@@ -58,9 +69,9 @@ export function SignInModal({ visible, onClose }: ModalProps) {
         testID="sign-in-submit"
         onPress={() => { void submit(); }}
       />
-      {googleEnabled ? <Button label="Entrar com Google" testID="sign-in-google" secondary onPress={() => { void signInWithGoogle(); }} /> : null}
+      {googleEnabled ? <Button label="Entrar com Google" testID="sign-in-google" variant="secondary" onPress={() => { void signInWithGoogle(); }} /> : null}
       {busy ? <Text className="text-textSecondary text-[14px] leading-5">Processando…</Text> : null}
-      <Button label="Fechar" secondary onPress={onClose} />
+      <Button label="Fechar" variant="secondary" onPress={onClose} />
     </BottomSheet>
   );
 }
@@ -89,7 +100,7 @@ export function AccountLinkModal({ visible, onClose }: ModalProps) {
           ? 'Defina uma senha ou vincule o Google para entrar em outros aparelhos sem perder seu histórico.'
           : 'Crie sua conta para entrar em outros aparelhos sem perder seu histórico.'}
       </Text>
-      <Field
+      <TextField
         label="E-mail"
         testID="account-link-email"
         value={email}
@@ -99,7 +110,7 @@ export function AccountLinkModal({ visible, onClose }: ModalProps) {
         autoCorrect={false}
         textContentType="emailAddress"
       />
-      <Field
+      <TextField
         label="Senha"
         testID="account-link-password"
         value={password}
@@ -110,9 +121,9 @@ export function AccountLinkModal({ visible, onClose }: ModalProps) {
       />
       {message ? <Notice>{message}</Notice> : null}
       <Button label="Salvar e-mail e senha" testID="drawer-account-link" onPress={() => { void submit(); }} />
-      {googleEnabled ? <Button label={hasEmail ? 'Vincular Google' : 'Criar conta com Google'} testID="account-link-google" secondary onPress={() => { void linkGoogle(); }} /> : null}
+      {googleEnabled ? <Button label={hasEmail ? 'Vincular Google' : 'Criar conta com Google'} testID="account-link-google" variant="secondary" onPress={() => { void linkGoogle(); }} /> : null}
       {busy ? <Text className="text-textSecondary text-[14px] leading-5">Processando…</Text> : null}
-      <Button label="Fechar" secondary onPress={onClose} />
+      <Button label="Fechar" variant="secondary" onPress={onClose} />
     </BottomSheet>
   );
 }
