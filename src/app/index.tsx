@@ -7,8 +7,9 @@ import { useSession } from '@/context/session-context';
 import { initialRoute } from '@/lib/rbac';
 import { extractInviteCode } from '@/lib/invites';
 import { supabase } from '@/lib/supabase';
-import { Button, Card, Field, Heading, Notice, Page } from '@/components/ui-kit';
+import { Button, Field, Heading, Notice, Page } from '@/components/ui-kit';
 import { RedeemInviteModal } from '@/components/redeem-invite-modal';
+import { SignInModal } from '@/components/account-modals';
 
 type CongregationSuggestion = { id: string; name: string; city: string | null; score: number };
 type Panel = 'account' | null;
@@ -26,7 +27,6 @@ export default function InicialScreen() {
     busy,
     setMessage,
     startAnonymous,
-    sendEmailLink,
     joinCongregation,
   } = useSession();
   const params = useLocalSearchParams<{ invite?: string | string[] }>();
@@ -37,7 +37,6 @@ export default function InicialScreen() {
   const [suggestionsByQuery, setSuggestionsByQuery] = useState<{ query: string; items: CongregationSuggestion[] }>({ query: '', items: [] });
   const [panel, setPanel] = useState<Panel>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const searchSequence = useRef(0);
   const openedInvite = useRef('');
@@ -178,11 +177,7 @@ export default function InicialScreen() {
           <Text style={styles.link}>Entrar com convite</Text>
         </Pressable>
       </View>
-      {panel === 'account' ? <Card title="Já tenho conta">
-        <Field label="E-mail" testID="initial-account-email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress" />
-        <Button label="Enviar link de acesso" testID="initial-account-submit" onPress={() => void sendEmailLink(email, name.trim() || 'Participante')} />
-        <Button label="Fechar" secondary onPress={() => setPanel(null)} />
-      </Card> : null}
+      {panel === 'account' ? <SignInModal visible onClose={() => setPanel(null)} /> : null}
     </View>
     {inviteOpen ? <RedeemInviteModal
       visible
