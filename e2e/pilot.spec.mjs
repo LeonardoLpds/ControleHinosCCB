@@ -41,6 +41,11 @@ async function openDrawerItem(page, testId) {
   await page.getByTestId(testId).click();
 }
 
+/** Global session messages render on every mounted drawer screen; keep only the visible one. */
+function visibleText(page, text) {
+  return page.getByText(text).filter({ visible: true });
+}
+
 async function closeSheet(page, sheetTestId) {
   await page.getByTestId(sheetTestId).getByText('Fechar', { exact: true }).click();
   await expect(page.getByTestId(sheetTestId)).toHaveCount(0);
@@ -209,7 +214,8 @@ test('Ensaio Mensal lets writers complete and reopen items and hides controls fr
   });
 
   await openDrawerItem(page, 'drawer-rehearsal');
-  await expect(page.getByText('Ensaio Mensal')).toBeVisible();
+  // The permanent desktop drawer also renders the "Ensaio Mensal" link.
+  await expect(page.getByText('Ensaio Mensal').first()).toBeVisible();
   await page.getByTestId('rehearsal-add-button').click();
   await expect(page.getByTestId('rehearsal-add-sheet')).toBeVisible();
   await page.getByTestId('rehearsal-add-number').fill('25');
@@ -273,21 +279,21 @@ test('History filters by date and type, edits, removes executions and services, 
   await page.getByTestId('history-edit-number').fill('13');
   await page.getByTestId('history-edit-save').click();
   await expect(page.getByText('1. 13 · Hino 1', { exact: true })).toBeVisible();
-  await expect(page.getByText('Execução corrigida.')).toBeVisible();
+  await expect(visibleText(page, 'Execução corrigida.')).toBeVisible();
 
   await page.locator('[data-testid^="history-rehearsal-"]').click();
   await expect(page.getByTestId('history-rehearsal-sheet')).toBeVisible();
   await page.getByTestId('history-rehearsal-reason').fill('Refazer o refrão');
   await page.getByTestId('history-rehearsal-save').click();
-  await expect(page.getByText('13 marcado para ensaio.')).toBeVisible();
+  await expect(visibleText(page, '13 marcado para ensaio.')).toBeVisible();
 
   await page.getByTestId('history-date').fill('2026-12-11');
   await page.locator('[data-testid^="history-remove-"]').click();
-  await expect(page.getByText('Execução removida.')).toBeVisible();
+  await expect(visibleText(page, 'Execução removida.')).toBeVisible();
   await expect(page.getByText('1. 34 · Hino 1', { exact: true })).toHaveCount(0);
 
   await page.locator('[data-testid^="history-service-remove-"]').click();
-  await expect(page.getByText('Culto removido.')).toBeVisible();
+  await expect(visibleText(page, 'Culto removido.')).toBeVisible();
   await expect(page.getByText('11/12/2026 · Reunião de Jovens e Menores')).toHaveCount(0);
   await page.getByTestId('history-date-clear').click();
 
@@ -463,13 +469,12 @@ test('Access requests are approved in Members, the last admin cannot leave, and 
   await page.reload();
   await openDrawerItem(page, 'drawer-leave');
   await expect(page.getByText('Você é o último admin desta Comum Congregação. Promova outro membro a admin antes de sair.').first()).toBeVisible();
-  await page.getByTestId('close-drawer').click();
 
   await page.reload();
   await openDrawerItem(page, 'drawer-members');
   await expect(page.getByText(/solicitou Admin/)).toBeVisible();
   await page.getByText('Aprovar Admin', { exact: true }).click();
-  await expect(page.getByText('Solicitação aprovada.').first()).toBeVisible();
+  await expect(visibleText(page, 'Solicitação aprovada.')).toBeVisible();
 
   await member.reload();
   await expect(member.getByText('Membro Pedinte · Admin')).toBeVisible();
@@ -521,6 +526,51 @@ test('A lost response keeps the draft and retries the original context without d
   await openDrawerItem(page, 'drawer-history');
   await page.getByTestId('history-date').fill('2026-12-04');
   await expect(page.getByText('1. 12 · Hino 1', { exact: true })).toHaveCount(1);
+});
+
+test('Drawer sits on the left, overlays on mobile, stays permanent on desktop, closes after navigation and Escape returns focus', async ({ page }) => {
+  const drawerX = async (testId) => (await page.getByTestId(testId).boundingBox())?.x ?? null;
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  await enterCongregation(page, { name: 'Drawer Responsivo', congregation: fixtureCongregation });
+  await expect(page).toHaveURL(/\/history$/);
+
+  // Mobile: the drawer opens from the left edge and closes after navigating.
+  await page.getByTestId('open-drawer').click();
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
+  await page.getByTestId('drawer-rehearsal').click();
+  await expect(page).toHaveURL(/\/rehearsal$/);
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? 0).toBeLessThan(0);
+
+  // Escape closes and returns focus to the trigger on web.
+  await page.getByTestId('open-drawer').click();
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('open-drawer')).toBeFocused();
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? 0).toBeLessThan(0);
+
+  // Medium keeps the overlay drawer.
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? 0).toBeLessThan(0);
+  await page.getByTestId('open-drawer').click();
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press('Escape');
+
+  // Expanded: persistent sidebar without opening it, still on the left.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
+
+  // Every entry for the reader role survives at both ends of the width range.
+  const readerEntries = ['drawer-history', 'drawer-rehearsal', 'drawer-analytics', 'drawer-request-access', 'drawer-account', 'drawer-leave'];
+  for (const testId of readerEntries) await expect(page.getByTestId(testId)).toHaveCount(1);
+  await expect(page.getByTestId('drawer-launch')).toHaveCount(0);
+  await expect(page.getByTestId('drawer-members')).toHaveCount(0);
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.getByTestId('open-drawer').click();
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
+  for (const testId of readerEntries) await expect(page.getByTestId(testId)).toHaveCount(1);
 });
 
 test('Two writable sessions append concurrently with unique ordered performances', async ({ browser }) => {

@@ -26,7 +26,7 @@ function cx(...parts: (string | false | null | undefined)[]) {
 }
 
 /** Web and TV focus ring; native touch targets still get the pressed state. */
-function useFocusOutline() {
+export function useFocusOutline() {
   const [focused, setFocused] = useState(false);
   const focusColor = useCSSVariable('--color-focus') as string | undefined;
   const outline: FocusOutline | undefined = focused && focusColor
