@@ -29,6 +29,15 @@ export function getNextPosition(current: Position): Position {
   return positions[Math.min(index + 1, positions.length - 1)];
 }
 
+const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** `2026-12-06` becomes `06/12/2026`; anything else is returned unchanged. */
+export function formatIsoDate(value: string): string {
+  const match = isoDate.exec(value);
+  if (!match) return value;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
 export const serviceLabels: Record<ServiceType, string> = {
   official: 'Culto Oficial', youth: 'Reunião de Jovens e Menores', communion: 'Santa Ceia',
 };

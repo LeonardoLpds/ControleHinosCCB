@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useSession } from '@/context/session-context';
 import { getAccountLinkLabel } from '@/lib/account-recovery';
-import { drawerItems, roleLabel, type DrawerItemKey } from '@/lib/rbac';
+import { drawerItems, isAdmin, roleLabel, type DrawerItemKey } from '@/lib/rbac';
 import { Notice } from '@/components/ui-kit';
 import { InviteSheet } from '@/components/invite-sheet';
 import { AccessRequestSheet } from '@/components/access-request-sheet';
@@ -43,7 +43,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
     members: '👥  Gerenciar Membros e Solicitações',
     'request-access': '🙋  Solicitar Acesso',
     account: `🔗  ${getAccountLinkLabel(Boolean(session?.user.email), Boolean(session?.user.is_anonymous))}`,
-    leave: '🚪  Sair da Comum',
+    leave: '🚪  Sair da Comum Congregação',
   };
 
   const hrefs: Partial<Record<DrawerItemKey, string>> = {
@@ -68,7 +68,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
 
   function onItemPress(key: DrawerItemKey) {
     if (key === 'invite') {
-      if (role !== 'admin') return;
+      if (!isAdmin(role)) return;
       close();
       setInviteOpen(true);
       return;

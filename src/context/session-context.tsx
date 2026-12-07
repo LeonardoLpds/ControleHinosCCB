@@ -50,7 +50,6 @@ async function openOAuthUrl(url: string | null, redirectTo: string): Promise<Err
 
 export type Membership = { congregation_id: string; role: Role; display_name: string };
 export type MembershipWithCongregation = Membership & { congregationName: string | null };
-export type Congregation = { id: string; name: string; city: string | null };
 export type Service = { id: string; service_date: string; service_type: ServiceType; removed_at: string | null };
 export type Performance = { id: string; service_id: string; kind: 'hymn' | 'chorus'; number: number; position: Position; ordinal: number; removed_at: string | null; created_by: string };
 export type Member = { user_id: string; display_name: string; role: Role; identity_confirmed: boolean };
@@ -78,7 +77,6 @@ type SessionContextValue = {
   signInWithGoogle: () => Promise<boolean>;
   linkAccount: (email: string, password: string) => Promise<boolean>;
   linkGoogle: () => Promise<boolean>;
-  discover: (query: string, city: string) => Promise<Congregation[]>;
   createCongregation: (name: string, city: string | null, memberName: string, memberEmail: string) => Promise<boolean>;
   joinCongregation: (congregationId: string, memberName: string) => Promise<boolean>;
   redeemInvitation: (code: string, memberName: string) => Promise<boolean>;
@@ -373,19 +371,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [session]);
 
-  const discover = useCallback(async (query: string, city: string) => {
-    if (!supabase) return [];
-    let search = supabase.from('congregations').select('id,name,city');
-    if (query.trim()) search = search.ilike('name', `%${query.trim()}%`);
-    if (city.trim()) search = search.ilike('city', `%${city.trim()}%`);
-    const { data, error } = await search.limit(25);
-    if (error) {
-      setMessage(error.message);
-      return [];
-    }
-    return (data ?? []) as Congregation[];
-  }, []);
-
   const createCongregation = useCallback(async (name: string, city: string | null, memberName: string, memberEmail: string) => {
     if (!supabase) return false;
     setBusy(true);
@@ -449,7 +434,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           ? String(error.message)
           : '';
       setMessage(detail.includes('transfer_last_confirmed_admin_first')
-        ? 'Você é o último admin desta Comum. Promova outro membro a admin antes de sair.'
+        ? 'Você é o último admin desta Comum Congregação. Promova outro membro a admin antes de sair.'
         : detail || 'Não foi possível sair da Comum Congregação.');
       return false;
     } finally {
@@ -536,7 +521,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     signInWithGoogle,
     linkAccount,
     linkGoogle,
-    discover,
     createCongregation,
     joinCongregation,
     redeemInvitation,
@@ -548,7 +532,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }), [
     authReady, dataReady, session, membership, role, services, performances, members, requests,
     message, busy, load, run, startAnonymous, sendEmailLink, signInWithPassword, signInWithGoogle,
-    linkAccount, linkGoogle, discover, createCongregation,
+    linkAccount, linkGoogle, createCongregation,
     joinCongregation, redeemInvitation, leaveCongregation, requestAccess, issueInvitation,
     appendSong, saveCorrection,
   ]);

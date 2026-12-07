@@ -3,7 +3,7 @@ import type { Href } from 'expo-router';
 import { Text, View } from 'react-native';
 import { useSession } from '@/context/session-context';
 import { isLastAdmin } from '@/lib/access-requests';
-import { roleLabels } from '@/lib/rbac';
+import { isAdmin, roleLabels } from '@/lib/rbac';
 import { supabase } from '@/lib/supabase';
 import { Button, Card, Notice, Page, PickerRow, uiStyles } from '@/components/ui-kit';
 
@@ -16,7 +16,7 @@ const memberRoleOptions = [
 export default function MembersScreen() {
   const { session, role, members, requests, message, busy, run } = useSession();
 
-  if (role !== 'admin') return <Redirect href={'/(app)/history' as Href} />;
+  if (!isAdmin(role)) return <Redirect href={'/(app)/history' as Href} />;
 
   const currentUserId = session?.user.id ?? '';
   const lastAdmin = isLastAdmin(members, currentUserId);
@@ -29,7 +29,7 @@ export default function MembersScreen() {
   return <Page>
     {message ? <Notice>{message}</Notice> : null}
     {busy ? <Text style={uiStyles.body}>Processando…</Text> : null}
-    {lastAdmin ? <Notice>Você é o único admin desta Comum. Promova outro membro antes de sair, ser removido ou mudar seu próprio papel.</Notice> : null}
+    {lastAdmin ? <Notice>Você é o único admin desta Comum Congregação. Promova outro membro antes de sair, ser removido ou mudar seu próprio papel.</Notice> : null}
 
     <Card title="Solicitações de acesso pendentes">
       {requests.length === 0 ? <Text style={uiStyles.body}>Nenhuma solicitação pendente.</Text> : null}
@@ -51,7 +51,7 @@ export default function MembersScreen() {
       </View>)}
     </Card>
 
-    <Card title="Membros da Comum">
+    <Card title="Membros da Comum Congregação">
       {members.map((member) => <View key={member.user_id} style={uiStyles.row}>
         <Text style={uiStyles.body}>
           {`${member.display_name} · ${roleLabels[member.role]}${member.user_id === currentUserId ? ' (você)' : ''}`}

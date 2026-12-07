@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawerItems, initialRoute, resolveAccess, roleLabel, type Role } from '../rbac';
+import { canWrite, drawerItems, initialRoute, isAdmin, resolveAccess, roleLabel, type Role } from '../rbac';
 
 describe('initial route by role', () => {
   it('sends unauthenticated or membership-less users to the inicial screen', () => {
@@ -41,6 +41,22 @@ describe('route access guard', () => {
     for (const path of ['/(app)/history', '/(app)/rehearsal', '/(app)/analytics']) {
       expect(resolveAccess('read', path)).toBeNull();
     }
+  });
+});
+
+describe('role predicates', () => {
+  it('treats write and admin as writers', () => {
+    expect(canWrite('read')).toBe(false);
+    expect(canWrite('write')).toBe(true);
+    expect(canWrite('admin')).toBe(true);
+    expect(canWrite(null)).toBe(false);
+  });
+
+  it('treats only admin as admin', () => {
+    expect(isAdmin('read')).toBe(false);
+    expect(isAdmin('write')).toBe(false);
+    expect(isAdmin('admin')).toBe(true);
+    expect(isAdmin(null)).toBe(false);
   });
 });
 

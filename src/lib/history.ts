@@ -1,5 +1,6 @@
 import { formatSongCode, positionLabels } from './domain';
 import type { Position, ServiceType, SongKind } from './domain';
+import { canWrite, isAdmin } from './rbac';
 import type { Role } from './rbac';
 
 /** Shape of a service row needed by the Histórico screen. */
@@ -66,15 +67,6 @@ export function filterPerformances(
     .sort((left, right) => left.service_id.localeCompare(right.service_id) || left.ordinal - right.ordinal);
 }
 
-const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** `2026-12-06` becomes `06/12/2026`; anything else is returned unchanged. */
-export function formatHistoryDate(value: string): string {
-  const match = isoDate.exec(value);
-  if (!match) return value;
-  return `${match[3]}/${match[2]}/${match[1]}`;
-}
-
 /** `123` for a hymn, `C3` for a chorus. */
 export function formatPerformanceCode(performance: Pick<HistoryPerformance, 'kind' | 'number'>): string {
   return formatSongCode(performance.kind, performance.number);
@@ -95,7 +87,7 @@ export function formatPerformanceRow(
 }
 
 function hasWriteAccess(role: Role | null | undefined): boolean {
-  return role === 'write' || role === 'admin';
+  return canWrite(role);
 }
 
 export function canEditPerformance(role: Role | null | undefined): boolean {
@@ -111,13 +103,13 @@ export function canMarkForRehearsal(role: Role | null | undefined): boolean {
 }
 
 export function canRestorePerformance(role: Role | null | undefined): boolean {
-  return role === 'admin';
+  return isAdmin(role);
 }
 
 export function canManageService(role: Role | null | undefined): boolean {
-  return role === 'admin';
+  return isAdmin(role);
 }
 
 export function canViewRemovedPerformances(role: Role | null | undefined): boolean {
-  return role === 'admin';
+  return isAdmin(role);
 }

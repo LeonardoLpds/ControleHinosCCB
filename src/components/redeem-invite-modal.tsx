@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useSession } from '@/context/session-context';
 import { extractInviteCode } from '@/lib/invites';
@@ -9,13 +9,25 @@ type RedeemInviteModalProps = {
   visible: boolean;
   initialCode?: string;
   initialName?: string;
+  /** Deep link: accept as soon as a code and a name are present. */
+  autoAccept?: boolean;
   onClose: () => void;
 };
 
-export function RedeemInviteModal({ visible, initialCode = '', initialName = '', onClose }: RedeemInviteModalProps) {
+const AUTO_ACCEPT_DELAY_MS = 400;
+
+export function RedeemInviteModal({
+  visible,
+  initialCode = '',
+  initialName = '',
+  autoAccept = false,
+  onClose,
+}: RedeemInviteModalProps) {
   const { session, startAnonymous, redeemInvitation, busy, message, setMessage } = useSession();
   const [name, setName] = useState(initialName);
   const [code, setCode] = useState(() => extractInviteCode(initialCode));
+  const submitted = useRef(false);
+  const submitRef = useRef<() => Promise<void>>(async () => {});
 
   async function submit() {
     const inviteCode = extractInviteCode(code);
@@ -28,6 +40,24 @@ export function RedeemInviteModal({ visible, initialCode = '', initialName = '',
     const redeemed = await redeemInvitation(inviteCode, memberName);
     if (redeemed) onClose();
   }
+
+  useEffect(() => {
+    submitRef.current = submit;
+  });
+
+  useEffect(() => {
+    if (!visible || !autoAccept || submitted.current) return;
+    if (!extractInviteCode(code) || !name.trim()) return;
+    // Wait for a typing pause so a half-typed name is never submitted. The ref
+    // marks the single automatic attempt: a failure keeps the sheet open for a
+    // manual retry instead of looping.
+    const timer = setTimeout(() => {
+      if (submitted.current) return;
+      submitted.current = true;
+      void submitRef.current();
+    }, AUTO_ACCEPT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [visible, autoAccept, code, name]);
 
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Entrar com convite" testID="redeem-invite-sheet">
