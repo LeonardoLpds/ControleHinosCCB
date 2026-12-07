@@ -9,6 +9,7 @@ export type DrawerItemKey =
   | 'rehearsal'
   | 'analytics'
   | 'invite'
+  | 'members'
   | 'request-access'
   | 'account'
   | 'leave';
@@ -63,7 +64,8 @@ export function drawerItems(role: Role | null | undefined): DrawerItemKey[] {
   const items: DrawerItemKey[] = [];
   if (role === 'write' || role === 'admin') items.push('launch');
   items.push('history', 'rehearsal', 'analytics');
-  items.push(role === 'admin' ? 'invite' : 'request-access');
+  if (role === 'admin') items.push('invite', 'members');
+  else items.push('request-access');
   items.push('account', 'leave');
   return items;
 }

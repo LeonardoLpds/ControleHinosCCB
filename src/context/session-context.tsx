@@ -53,8 +53,8 @@ export type MembershipWithCongregation = Membership & { congregationName: string
 export type Congregation = { id: string; name: string; city: string | null };
 export type Service = { id: string; service_date: string; service_type: ServiceType; removed_at: string | null };
 export type Performance = { id: string; service_id: string; kind: 'hymn' | 'chorus'; number: number; position: Position; ordinal: number; removed_at: string | null; created_by: string };
-export type Member = { user_id: string; display_name: string; role: string; identity_confirmed: boolean };
-export type WriteRequest = { id: string; user_id: string; status: string };
+export type Member = { user_id: string; display_name: string; role: Role; identity_confirmed: boolean };
+export type WriteRequest = { id: string; user_id: string; status: string; requested_role: 'write' | 'admin' };
 
 type SessionContextValue = {
   configured: boolean;
@@ -83,7 +83,7 @@ type SessionContextValue = {
   joinCongregation: (congregationId: string, memberName: string) => Promise<boolean>;
   redeemInvitation: (code: string, memberName: string) => Promise<boolean>;
   leaveCongregation: () => Promise<boolean>;
-  requestWritingAccess: () => Promise<boolean>;
+  requestAccess: (targetRole: 'write' | 'admin') => Promise<boolean>;
   issueInvitation: (inviteRole: Role) => Promise<string | null>;
   appendSong: (submission: PerformanceSubmission) => Promise<boolean>;
   saveCorrection: (id: string, value: string, position: Position) => Promise<boolean>;
@@ -159,7 +159,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         .limit(100),
       isAdmin ? supabase.rpc('list_members') : Promise.resolve({ data: [] as Member[] }),
       isAdmin
-        ? supabase.from('write_requests').select('id,user_id,status').eq('congregation_id', freshMember.congregation_id).eq('status', 'pending')
+        ? supabase.from('write_requests').select('id,user_id,status,requested_role').eq('congregation_id', freshMember.congregation_id).eq('status', 'pending')
         : Promise.resolve({ data: [] as WriteRequest[] }),
     ]);
     if (sequence !== loadSequence.current) return;
@@ -429,14 +429,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
   }, [run]);
 
-  const leaveCongregation = useCallback(() => {
-    if (!supabase) return Promise.resolve(false);
-    return run(() => supabase!.rpc('leave_congregation'), 'Você saiu da Comum Congregação.');
-  }, [run]);
+  const leaveCongregation = useCallback(async () => {
+    if (!supabase) return false;
+    setBusy(true);
+    setMessage('');
+    try {
+      const { error } = await supabase.rpc('leave_congregation');
+      if (error) throw error;
+      setMessage('Você saiu da Comum Congregação.');
+      await load();
+      return true;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : '';
+      setMessage(detail.includes('transfer_last_confirmed_admin_first')
+        ? 'Você é o último admin desta Comum. Promova outro membro a admin antes de sair.'
+        : detail || 'Não foi possível sair da Comum Congregação.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [load]);
 
-  const requestWritingAccess = useCallback(() => {
+  const requestAccess = useCallback((targetRole: 'write' | 'admin') => {
     if (!supabase) return Promise.resolve(false);
-    return run(() => supabase!.rpc('request_writing_access'), 'Solicitação enviada ao Admin.');
+    return run(() => supabase!.rpc('request_access', { target_role: targetRole }), 'Solicitação enviada ao Admin.');
   }, [run]);
 
   const issueInvitation = useCallback(async (inviteRole: Role) => {
@@ -518,7 +534,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     joinCongregation,
     redeemInvitation,
     leaveCongregation,
-    requestWritingAccess,
+    requestAccess,
     issueInvitation,
     appendSong,
     saveCorrection,
@@ -526,7 +542,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     authReady, dataReady, session, membership, role, services, performances, members, requests,
     message, busy, load, run, startAnonymous, sendEmailLink, signInWithPassword, signInWithGoogle,
     linkAccount, linkGoogle, discover, createCongregation,
-    joinCongregation, redeemInvitation, leaveCongregation, requestWritingAccess, issueInvitation,
+    joinCongregation, redeemInvitation, leaveCongregation, requestAccess, issueInvitation,
     appendSong, saveCorrection,
   ]);
 

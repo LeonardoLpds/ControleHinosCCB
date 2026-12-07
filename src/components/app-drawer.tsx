@@ -6,15 +6,14 @@ import type { Href } from 'expo-router';
 import { useSession } from '@/context/session-context';
 import { getAccountLinkLabel } from '@/lib/account-recovery';
 import { drawerItems, roleLabel, type DrawerItemKey } from '@/lib/rbac';
-import { Button, Notice } from '@/components/ui-kit';
+import { Notice } from '@/components/ui-kit';
 import { InviteSheet } from '@/components/invite-sheet';
+import { AccessRequestSheet } from '@/components/access-request-sheet';
 import { AccountLinkModal } from '@/components/account-modals';
 
 const mainItems: DrawerItemKey[] = ['launch', 'history', 'rehearsal', 'analytics'];
-const governanceItems: DrawerItemKey[] = ['invite', 'request-access'];
+const governanceItems: DrawerItemKey[] = ['invite', 'members', 'request-access'];
 const accountItems: DrawerItemKey[] = ['account', 'leave'];
-
-type Panel = 'main' | 'request';
 
 export function AppDrawer({ children }: { children: ReactNode }) {
   const {
@@ -25,15 +24,14 @@ export function AppDrawer({ children }: { children: ReactNode }) {
     message,
     busy,
     leaveCongregation,
-    requestWritingAccess,
   } = useSession();
   const [open, setOpen] = useState(false);
-  const [panel, setPanel] = useState<Panel>('main');
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [accessRequestOpen, setAccessRequestOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
 
   const items = drawerItems(role);
-  const close = () => { setOpen(false); setPanel('main'); };
+  const close = () => setOpen(false);
   const go = (href: string) => { close(); router.replace(href as Href); };
 
   const labels: Record<DrawerItemKey, string> = {
@@ -42,6 +40,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
     rehearsal: '🎼  Ensaio Mensal',
     analytics: '📊  Analítica (Em breve)',
     invite: '🎟️  Gerar Convite',
+    members: '👥  Gerenciar Membros e Solicitações',
     'request-access': '🙋  Solicitar Acesso',
     account: `🔗  ${getAccountLinkLabel(Boolean(session?.user.email), Boolean(session?.user.is_anonymous))}`,
     leave: '🚪  Sair da Comum',
@@ -52,6 +51,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
     history: '/(app)/history',
     rehearsal: '/(app)/rehearsal',
     analytics: '/(app)/analytics',
+    members: '/(app)/members',
   };
 
   const testIDs: Partial<Record<DrawerItemKey, string>> = {
@@ -60,7 +60,8 @@ export function AppDrawer({ children }: { children: ReactNode }) {
     rehearsal: 'drawer-rehearsal',
     analytics: 'drawer-analytics',
     invite: 'drawer-invite',
-    'request-access': 'request-writing-access',
+    members: 'drawer-members',
+    'request-access': 'drawer-request-access',
     account: 'drawer-account',
     leave: 'drawer-leave',
   };
@@ -73,12 +74,8 @@ export function AppDrawer({ children }: { children: ReactNode }) {
       return;
     }
     if (key === 'request-access') {
-      if (role === 'read') {
-        close();
-        void requestWritingAccess();
-      } else {
-        setPanel('request');
-      }
+      close();
+      setAccessRequestOpen(true);
       return;
     }
     if (key === 'account') {
@@ -87,8 +84,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
       return;
     }
     if (key === 'leave') {
-      close();
-      void leaveCongregation();
+      void leaveCongregation().then((left) => { if (left) close(); });
       return;
     }
     const href = hrefs[key];
@@ -140,21 +136,9 @@ export function AppDrawer({ children }: { children: ReactNode }) {
 
               {message ? <Notice>{message}</Notice> : null}
 
-              {panel === 'main' ? (
-                <>
-                  <View style={styles.group}>{mainItems.filter((key) => items.includes(key)).map(renderItem)}</View>
-                  <View style={styles.group}>{governanceItems.filter((key) => items.includes(key)).map(renderItem)}</View>
-                  <View style={styles.group}>{accountItems.filter((key) => items.includes(key)).map(renderItem)}</View>
-                </>
-              ) : null}
-
-              {panel === 'request' ? (
-                <View style={styles.group}>
-                  <Text style={styles.panelTitle}>Solicitar Acesso</Text>
-                  <Text style={styles.panelText}>Você já possui acesso de escrita. Peça acesso de admin a um administrador da Comum Congregação.</Text>
-                  <Button label="Voltar" secondary onPress={() => setPanel('main')} />
-                </View>
-              ) : null}
+              <View style={styles.group}>{mainItems.filter((key) => items.includes(key)).map(renderItem)}</View>
+              <View style={styles.group}>{governanceItems.filter((key) => items.includes(key)).map(renderItem)}</View>
+              <View style={styles.group}>{accountItems.filter((key) => items.includes(key)).map(renderItem)}</View>
 
               {busy ? <Text style={styles.panelText}>Processando…</Text> : null}
             </ScrollView>
@@ -165,6 +149,7 @@ export function AppDrawer({ children }: { children: ReactNode }) {
         </View>
       </Modal>
       {inviteOpen ? <InviteSheet visible onClose={() => setInviteOpen(false)} /> : null}
+      {accessRequestOpen ? <AccessRequestSheet visible onClose={() => setAccessRequestOpen(false)} /> : null}
       {accountOpen ? <AccountLinkModal visible onClose={() => setAccountOpen(false)} /> : null}
     </View>
   );
