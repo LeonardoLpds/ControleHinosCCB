@@ -6,6 +6,7 @@ import type { Href } from 'expo-router';
 import { useSession } from '@/context/session-context';
 import type { RehearsalPerformance } from '@/lib/rehearsal';
 import {
+  formatIsoDate,
   formatSongCode,
   getNextPosition,
   positionLabels,
@@ -15,6 +16,7 @@ import {
   serviceTypes,
   validateSongRange,
 } from '@/lib/domain';
+import { canWrite } from '@/lib/rbac';
 import type { Position, ServiceType, SongKind } from '@/lib/domain';
 import { createPerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
@@ -35,10 +37,6 @@ const newKey = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch
   const random = Math.floor(Math.random() * 16);
   return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
 });
-const displayDate = (iso: string) => {
-  const [year, month, day] = iso.split('-');
-  return year && month && day ? `${day}/${month}/${year}` : iso;
-};
 
 export default function LaunchScreen() {
   const { role, message, appendSong, services, performances } = useSession();
@@ -67,7 +65,7 @@ export default function LaunchScreen() {
     return () => clearTimeout(timer);
   }, [rehearsalConfirmation]);
 
-  if (role === 'read') return <Redirect href={'/(app)/history' as Href} />;
+  if (!canWrite(role)) return <Redirect href={'/(app)/history' as Href} />;
 
   function focusInput() {
     inputRef.current?.focus();
@@ -179,7 +177,7 @@ export default function LaunchScreen() {
       >
         <Text style={styles.contextText}>{serviceLabels[serviceType]} ✎</Text>
       </Pressable>
-      <ServiceDateField value={serviceDate} label={displayDate(serviceDate)} onChange={setServiceDate} />
+      <ServiceDateField value={serviceDate} label={formatIsoDate(serviceDate)} onChange={setServiceDate} />
     </View>
 
     <Pressable

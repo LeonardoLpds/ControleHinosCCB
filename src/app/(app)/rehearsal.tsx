@@ -14,13 +14,14 @@ import {
 } from '@/lib/rehearsal';
 import type { RehearsalItem } from '@/lib/rehearsal';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { canWrite } from '@/lib/rbac';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button, Card, Field, Notice, Page, PickerRow, uiStyles } from '@/components/ui-kit';
 
 export default function RehearsalScreen() {
   const { membership, role } = useSession();
   const congregationId = membership?.congregation_id ?? null;
-  const canWrite = role === 'write' || role === 'admin';
+  const writable = canWrite(role);
 
   const [items, setItems] = useState<RehearsalItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -130,7 +131,7 @@ export default function RehearsalScreen() {
     return <View key={item.id} testID={`rehearsal-item-${item.id}`} style={styles.item}>
       <View style={styles.itemHeader}>
         <Text style={styles.badge}>{badge}</Text>
-        {canWrite ? <Button
+        {writable ? <Button
           label={item.status === 'pending' ? 'Concluído' : 'Reabrir'}
           testID={`rehearsal-${item.status === 'pending' ? 'resolve' : 'reopen'}-${item.id}`}
           secondary
@@ -153,7 +154,7 @@ export default function RehearsalScreen() {
 
     <Card title="Ensaio Mensal">
       <Text style={uiStyles.body}>Pendências de ensaio da Comum Congregação.</Text>
-      {canWrite ? <Button label="+ Adicionar manualmente" testID="rehearsal-add-button" onPress={openAddSheet} /> : null}
+      {writable ? <Button label="+ Adicionar manualmente" testID="rehearsal-add-button" onPress={openAddSheet} /> : null}
       {busy ? <ActivityIndicator color="#235a45" /> : null}
       {loading ? <ActivityIndicator color="#235a45" /> : <>
         <Text style={styles.sectionTitle}>Pendentes</Text>

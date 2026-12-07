@@ -37,6 +37,7 @@ export default function InicialScreen() {
   const [suggestionsByQuery, setSuggestionsByQuery] = useState<{ query: string; items: CongregationSuggestion[] }>({ query: '', items: [] });
   const [panel, setPanel] = useState<Panel>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteAutoAccept, setInviteAutoAccept] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const searchSequence = useRef(0);
   const openedInvite = useRef('');
@@ -73,6 +74,7 @@ export default function InicialScreen() {
   useEffect(() => {
     if (!inviteFromUrl || openedInvite.current === inviteFromUrl) return;
     openedInvite.current = inviteFromUrl;
+    setInviteAutoAccept(true);
     setInviteOpen(true);
   }, [inviteFromUrl]);
 
@@ -173,7 +175,7 @@ export default function InicialScreen() {
         <Pressable testID="initial-have-account" accessibilityRole="button" onPress={() => setPanel(panel === 'account' ? null : 'account')}>
           <Text style={styles.link}>Já tenho conta</Text>
         </Pressable>
-        <Pressable testID="initial-invite" accessibilityRole="button" onPress={() => setInviteOpen(true)}>
+        <Pressable testID="initial-invite" accessibilityRole="button" onPress={() => { setInviteAutoAccept(false); setInviteOpen(true); }}>
           <Text style={styles.link}>Entrar com convite</Text>
         </Pressable>
       </View>
@@ -181,6 +183,7 @@ export default function InicialScreen() {
     </View>
     {inviteOpen ? <RedeemInviteModal
       visible
+      autoAccept={inviteAutoAccept}
       initialCode={inviteFromUrl}
       initialName={name}
       onClose={() => setInviteOpen(false)}

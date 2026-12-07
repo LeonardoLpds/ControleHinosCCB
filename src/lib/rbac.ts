@@ -24,6 +24,16 @@ export function roleLabel(role: Role): string {
   return roleLabels[role];
 }
 
+/** Members who can register, edit and mark performances. */
+export function canWrite(role: Role | null | undefined): boolean {
+  return role === 'write' || role === 'admin';
+}
+
+/** Members who manage invitations, members and the congregation itself. */
+export function isAdmin(role: Role | null | undefined): boolean {
+  return role === 'admin';
+}
+
 export function appRoute(name: AppRouteName): `/(app)/${AppRouteName}` {
   return `/(app)/${name}`;
 }
@@ -62,9 +72,9 @@ export function resolveAccess(role: Role | null | undefined, pathname: string): 
 export function drawerItems(role: Role | null | undefined): DrawerItemKey[] {
   if (!role) return [];
   const items: DrawerItemKey[] = [];
-  if (role === 'write' || role === 'admin') items.push('launch');
+  if (canWrite(role)) items.push('launch');
   items.push('history', 'rehearsal', 'analytics');
-  if (role === 'admin') items.push('invite', 'members');
+  if (isAdmin(role)) items.push('invite', 'members');
   else items.push('request-access');
   items.push('account', 'leave');
   return items;

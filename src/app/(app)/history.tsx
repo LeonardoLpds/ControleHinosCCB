@@ -3,7 +3,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { useSession } from '@/context/session-context';
 import type { Performance } from '@/context/session-context';
 import type { Position, ServiceType, SongKind } from '@/lib/domain';
-import { positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/lib/domain';
+import { formatIsoDate, positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/lib/domain';
 import {
   canEditPerformance,
   canManageService,
@@ -13,7 +13,6 @@ import {
   canViewRemovedPerformances,
   filterPerformances,
   filterServices,
-  formatHistoryDate,
   formatPerformanceCode,
   formatPerformanceRow,
 } from '@/lib/history';
@@ -142,7 +141,7 @@ export default function HistoryScreen() {
         const serviceActive = service.removed_at === null;
         return <View key={service.id} testID={`history-service-${service.id}`} style={uiStyles.service}>
           <Text style={uiStyles.serviceTitle}>
-            {formatHistoryDate(service.service_date)} · {serviceLabels[service.service_type]}{service.removed_at ? ' · removido' : ''}
+            {formatIsoDate(service.service_date)} · {serviceLabels[service.service_type]}{service.removed_at ? ' · removido' : ''}
           </Text>
 
           {rows.map((item) => item.removed_at !== null ? <View key={item.id} style={uiStyles.historyRow}>

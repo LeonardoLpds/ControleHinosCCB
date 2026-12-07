@@ -9,7 +9,7 @@ export function getRequestableRoles(currentRole: Role): RequestableRole[] {
   return [];
 }
 
-type MemberRole = { user_id: string; role: string };
+type MemberRole = { user_id: string; role: Role };
 
 /**
  * True when the current user is the only admin left in the congregation, so

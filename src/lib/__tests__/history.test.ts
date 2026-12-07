@@ -8,7 +8,6 @@ import {
   canViewRemovedPerformances,
   filterPerformances,
   filterServices,
-  formatHistoryDate,
   formatPerformanceCode,
   formatPerformanceLabel,
   formatPerformanceRow,
@@ -118,16 +117,6 @@ describe('formatPerformanceLabel and formatPerformanceRow', () => {
 
   it('prefixes the row with the performance ordinal', () => {
     expect(formatPerformanceRow(performance({ ordinal: 2, kind: 'hymn', number: 434, position: 'hymn_1' }))).toBe('2. 434 · Hino 1');
-  });
-});
-
-describe('formatHistoryDate', () => {
-  it('formats an ISO date as day/month/year', () => {
-    expect(formatHistoryDate('2026-12-06')).toBe('06/12/2026');
-  });
-
-  it('returns the original value when it is not an ISO date', () => {
-    expect(formatHistoryDate('data inválida')).toBe('data inválida');
   });
 });
 

@@ -33,7 +33,7 @@ export function AccessRequestSheet({ visible, onClose }: { visible: boolean; onC
           />
         ))}
       </View>
-      {options.length === 0 ? <Text style={styles.hint}>Você já possui o acesso máximo desta Comum.</Text> : null}
+      {options.length === 0 ? <Text style={styles.hint}>Você já possui o acesso máximo desta Comum Congregação.</Text> : null}
       {busy ? <Text style={styles.hint}>Enviando…</Text> : null}
       <Button label="Fechar" secondary onPress={onClose} />
     </BottomSheet>

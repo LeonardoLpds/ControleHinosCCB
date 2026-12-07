@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getRequestableRoles, isLastAdmin } from '../access-requests';
+import type { Role } from '../rbac';
 
 describe('requestable roles by current role', () => {
   it('lets a read member request writing or admin access', () => {
@@ -16,7 +17,7 @@ describe('requestable roles by current role', () => {
 });
 
 describe('last admin detection', () => {
-  const members = [
+  const members: { user_id: string; role: Role }[] = [
     { user_id: 'admin-1', role: 'admin' },
     { user_id: 'writer-1', role: 'write' },
     { user_id: 'reader-1', role: 'read' },

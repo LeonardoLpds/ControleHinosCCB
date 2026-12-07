@@ -52,7 +52,7 @@ export default function CreateCongregationScreen() {
     >
       <Text style={styles.backText}>←</Text>
     </Pressable>
-    <Heading>Nova Congregação</Heading>
+    <Heading>Nova Comum Congregação</Heading>
     {message ? <Notice>{message}</Notice> : null}
     <Caption>{greeting}</Caption>
     <Caption>Como primeiro usuário você terá acesso total.</Caption>

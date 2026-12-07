@@ -61,8 +61,8 @@ async function redeemInvite(page, { code, name }) {
   await page.goto(`/?invite=${code}`);
   await expect(page.getByTestId('redeem-invite-sheet')).toBeVisible();
   await expect(page.getByTestId('redeem-invite-code')).toHaveValue(code);
+  // A deep link auto-accepts once the name is informed.
   await page.getByTestId('redeem-invite-name').fill(name);
-  await page.getByTestId('redeem-invite-submit').click();
   await expect(page.getByTestId('redeem-invite-sheet')).toHaveCount(0);
 }
 
@@ -306,10 +306,72 @@ test('Admin invite is redeemed in a fresh context and routes by the invited role
     email: `convite-${suffix}@example.com`,
   });
 
+  // Deep link + admin role: the invite code comes from the URL.
+  const adminContext = await browser.newContext();
+  const adminInvited = await adminContext.newPage();
+  await joinWithInvite(adminInvited, page, { role: 'admin', name: 'Convidado Admin' });
+  await expect(adminInvited.getByText('Convidado Admin · Admin')).toBeVisible();
+  await adminContext.close();
+
+  // Manual redemption: the code is pasted into the sheet opened on Tela 1.
+  const readContext = await browser.newContext();
+  const readInvited = await readContext.newPage();
+  const readCode = await issueInvite(page, 'read');
+  await openApp(readInvited);
+  await readInvited.getByTestId('initial-invite').click();
+  await expect(readInvited.getByTestId('redeem-invite-sheet')).toBeVisible();
+  await readInvited.getByTestId('redeem-invite-code').fill(readCode);
+  await readInvited.getByTestId('redeem-invite-name').fill('Convidada Leitura');
+  await readInvited.getByTestId('redeem-invite-submit').click();
+  await expect(readInvited.getByTestId('redeem-invite-sheet')).toHaveCount(0);
+  await expect(readInvited).toHaveURL(/\/history$/);
+  await expect(readInvited.getByText('Convidada Leitura · Leitura')).toBeVisible();
+  await readContext.close();
+});
+
+test('Invite deep link keeps the sheet without a name and joins once it is informed', async ({ page, browser }) => {
+  const suffix = uniqueSuffix();
+  await createCongregation(page, {
+    memberName: 'Admin Deep Link',
+    congregationName: `Comum Deep Link ${suffix}`,
+    email: `deep-link-${suffix}@example.com`,
+  });
+  const code = await issueInvite(page, 'read');
+
   const context = await browser.newContext();
   const invited = await context.newPage();
-  await joinWithInvite(invited, page, { role: 'write', name: 'Convidada Escrita' });
-  await expect(invited.getByText('Convidada Escrita · Escrita')).toBeVisible();
+  await invited.goto(`/?invite=${code}`);
+  await expect(invited.getByTestId('redeem-invite-sheet')).toBeVisible();
+  await expect(invited.getByTestId('redeem-invite-code')).toHaveValue(code);
+  // Without a name the sheet stays open: the UX spec wants the member name.
+  await expect(invited.getByTestId('redeem-invite-name')).toHaveValue('');
+  await expect(invited).toHaveURL(new RegExp(`/\\?invite=${code}$`));
+
+  await invited.getByTestId('redeem-invite-name').fill('Convidada Deep Link');
+  await expect(invited.getByTestId('redeem-invite-sheet')).toHaveCount(0);
+  await expect(invited).toHaveURL(/\/history$/);
+  await expect(invited.getByText('Convidada Deep Link · Leitura')).toBeVisible();
+  await context.close();
+});
+
+test('Reader role is redirected away from Quick Launch', async ({ page, browser }) => {
+  const suffix = uniqueSuffix();
+  await createCongregation(page, {
+    memberName: 'Admin RBAC',
+    congregationName: `Comum RBAC ${suffix}`,
+    email: `rbac-${suffix}@example.com`,
+  });
+
+  const context = await browser.newContext();
+  const reader = await context.newPage();
+  await joinWithInvite(reader, page, { role: 'read', name: 'Leitora RBAC' });
+  await expect(reader).toHaveURL(/\/history$/);
+
+  await reader.goto('/launch');
+  await expect(reader).toHaveURL(/\/history$/);
+  await expect(reader.getByTestId('song-input')).toHaveCount(0);
+  await expect(reader.getByTestId('service-type-trigger')).toHaveCount(0);
+  await expect(reader.getByTestId('submit-performance')).toHaveCount(0);
   await context.close();
 });
 
@@ -395,7 +457,7 @@ test('Access requests are approved in Members, the last admin cannot leave, and 
 
   await page.reload();
   await openDrawerItem(page, 'drawer-leave');
-  await expect(page.getByText('Você é o último admin desta Comum. Promova outro membro a admin antes de sair.').first()).toBeVisible();
+  await expect(page.getByText('Você é o último admin desta Comum Congregação. Promova outro membro a admin antes de sair.').first()).toBeVisible();
   await page.getByTestId('close-drawer').click();
 
   await page.reload();

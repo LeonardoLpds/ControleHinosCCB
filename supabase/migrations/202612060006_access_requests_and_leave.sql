@@ -6,6 +6,7 @@
 --   drop function if exists public.request_access(public.access_role);
 --   alter table public.write_requests drop constraint if exists write_requests_requested_role_check;
 --   alter table public.write_requests drop column if exists requested_role;
+--   drop function if exists public.assert_another_admin(uuid, uuid);
 --   -- then create or replace request_writing_access, review_write_request,
 --   -- leave_congregation, set_member_role and remove_member with the old bodies.
 
@@ -63,6 +64,19 @@ end $$;
 
 -- ADR 0001: the last admin must transfer the responsibility before leaving.
 -- Identity confirmation no longer matters (ADR 0004).
+-- One guard shared by leave, demotion and removal keeps the rule identical.
+create or replace function public.assert_another_admin(target_congregation uuid, target_user uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.memberships m
+    where m.congregation_id = target_congregation and m.user_id <> target_user and m.role = 'admin'
+  ) then raise exception 'transfer_last_confirmed_admin_first'; end if;
+end $$;
+
+revoke all on function public.assert_another_admin(uuid, uuid) from public, anon, authenticated;
+
 create or replace function public.leave_congregation()
 returns void language plpgsql security definer set search_path = ''
 as $$
@@ -71,10 +85,7 @@ begin
   select * into m from public.memberships where user_id = auth.uid() for update;
   if not found then return; end if;
   perform pg_advisory_xact_lock(hashtextextended(m.congregation_id::text,2));
-  if m.role = 'admin' and not exists (
-    select 1 from public.memberships other
-    where other.congregation_id = m.congregation_id and other.role = 'admin' and other.user_id <> auth.uid()
-  ) then raise exception 'transfer_last_confirmed_admin_first'; end if;
+  if m.role = 'admin' then perform public.assert_another_admin(m.congregation_id, auth.uid()); end if;
   delete from public.memberships where user_id = auth.uid();
 end $$;
 
@@ -89,9 +100,8 @@ begin
   select * into target from public.memberships where user_id=target_user and congregation_id=public.current_congregation_id() for update;
   if not found then raise exception 'member_not_found'; end if;
   perform pg_advisory_xact_lock(hashtextextended(target.congregation_id::text,2));
-  if target.role='admin' and new_role<>'admin' and
-    not exists(select 1 from public.memberships m where m.congregation_id=target.congregation_id and m.user_id<>target_user and m.role='admin')
-  then raise exception 'transfer_last_confirmed_admin_first'; end if;
+  if target.role='admin' and new_role<>'admin'
+  then perform public.assert_another_admin(target.congregation_id, target_user); end if;
   update public.memberships set role=new_role where user_id=target_user;
 end $$;
 
@@ -104,8 +114,7 @@ begin
   select * into target from public.memberships where user_id=target_user and congregation_id=public.current_congregation_id() for update;
   if not found then raise exception 'member_not_found'; end if;
   perform pg_advisory_xact_lock(hashtextextended(target.congregation_id::text,2));
-  if target.role='admin' and
-    not exists(select 1 from public.memberships m where m.congregation_id=target.congregation_id and m.user_id<>target_user and m.role='admin')
-  then raise exception 'transfer_last_confirmed_admin_first'; end if;
+  if target.role='admin'
+  then perform public.assert_another_admin(target.congregation_id, target_user); end if;
   delete from public.memberships where user_id=target_user and congregation_id=target.congregation_id;
 end $$;
