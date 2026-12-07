@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import { extractInviteCode } from '@/lib/invites';
 import { BottomSheet } from '@/components/bottom-sheet';
@@ -61,17 +61,13 @@ export function RedeemInviteModal({
 
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Entrar com convite" testID="redeem-invite-sheet">
-      <Text style={styles.hint}>Cole o link ou o código do convite de uso único.</Text>
+      <Text className="text-textSecondary text-[14px] leading-5">Cole o link ou o código do convite de uso único.</Text>
       <Field label="Nome" testID="redeem-invite-name" value={name} onChangeText={setName} autoCapitalize="words" textContentType="name" />
       <Field label="Código do convite" testID="redeem-invite-code" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} />
       {message ? <Notice>{message}</Notice> : null}
       <Button label="Usar convite" testID="redeem-invite-submit" onPress={() => { void submit(); }} />
-      {busy ? <Text style={styles.hint}>Processando…</Text> : null}
+      {busy ? <Text className="text-textSecondary text-[14px] leading-5">Processando…</Text> : null}
       <Button label="Fechar" secondary onPress={onClose} />
     </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  hint: { color: '#64736a', fontSize: 14, lineHeight: 20 },
-});

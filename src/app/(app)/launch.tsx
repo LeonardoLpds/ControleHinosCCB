@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/ui/typography';
 import type { TextInputInstance } from 'react-native';
 import { Redirect } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -182,9 +183,9 @@ export default function LaunchScreen() {
         accessibilityRole="button"
         accessibilityLabel={`Tipo de culto: ${serviceLabels[serviceType]}`}
         onPress={() => setServiceSheetOpen(true)}
-        style={styles.contextButton}
+        className="min-h-[40px] justify-center px-[14px] py-2 rounded-field border border-borderStrong bg-surface"
       >
-        <Text style={styles.contextText}>{serviceLabels[serviceType]} ✎</Text>
+        <Text className="text-accent text-[15px] font-semibold">{serviceLabels[serviceType]} ✎</Text>
       </Pressable>
       <ServiceDateField value={serviceDate} label={formatIsoDate(serviceDate)} onChange={setServiceDate} />
     </View>
@@ -194,9 +195,9 @@ export default function LaunchScreen() {
       accessibilityRole="button"
       accessibilityLabel={`Posição litúrgica: ${positionShortLabels[position]}`}
       onPress={() => setPositionSheetOpen(true)}
-      style={styles.positionPill}
+      className="self-start min-h-[38px] justify-center px-[14px] py-[7px] rounded-pill bg-accentSoft border border-borderStrong"
     >
-      <Text style={styles.positionText}>Posição: {positionShortLabels[position]} ▾</Text>
+      <Text className="text-accent text-[15px] font-semibold">Posição: {positionShortLabels[position]} ▾</Text>
     </Pressable>
 
     <View style={styles.entryBlock}>
@@ -206,9 +207,9 @@ export default function LaunchScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Tipo de música: ${songKind === 'hymn' ? 'Hino' : 'Coro'}`}
           onPress={() => setKindSheetOpen(true)}
-          style={styles.kindTrigger}
+          className="w-[96px] min-h-[58px] justify-center items-center rounded-field border border-borderStrong bg-surface"
         >
-          <Text style={styles.kindText}>{songKind === 'hymn' ? 'Hino' : 'Coro'} ▾</Text>
+          <Text className="text-accent text-[16px] font-bold">{songKind === 'hymn' ? 'Hino' : 'Coro'} ▾</Text>
         </Pressable>
         <TextInput
           ref={inputRef}
@@ -222,8 +223,8 @@ export default function LaunchScreen() {
           autoFocus
           editable={!draft}
           placeholder={songKind === 'hymn' ? '000' : '0'}
-          placeholderTextColor="#9aa79e"
-          style={styles.songInput}
+          placeholderTextColorClassName="text-textTertiary"
+          className="flex-1 min-h-[58px] rounded-field border border-borderStrong bg-surface text-text text-[26px] font-bold text-center px-3 py-2 focus:border-focus"
         />
         <Pressable
           testID="submit-performance"
@@ -231,16 +232,16 @@ export default function LaunchScreen() {
           accessibilityState={{ disabled: Boolean(draft) }}
           disabled={Boolean(draft)}
           onPress={submit}
-          style={[styles.okButton, draft && styles.okButtonDisabled]}
+          className={`w-[66px] min-h-[58px] justify-center items-center rounded-field bg-accent active:bg-accentPressed ${draft ? 'opacity-45' : ''}`}
         >
-          <Text style={styles.okText}>OK</Text>
+          <Text className="text-onAccent text-[17px] font-extrabold">OK</Text>
         </Pressable>
       </View>
-      {validationError ? <Text accessibilityRole="alert" testID="song-validation-error" style={styles.error}>{validationError}</Text> : null}
+      {validationError ? <Text accessibilityRole="alert" testID="song-validation-error" className="text-danger text-[14px]">{validationError}</Text> : null}
     </View>
 
-    {draft ? <View style={styles.draftBox}>
-      <Text style={styles.draftText}>
+    {draft ? <View className="w-full max-w-[460px] self-center gap-2.5 p-3 rounded-field bg-accentSoft">
+      <Text className="text-text text-[14px] leading-5">
         Rascunho pendente: {draft.value} · {serviceLabels[draft.serviceType]} em {draft.serviceDate} · {positionLabels[draft.position]}
       </Text>
       <Button label="Tentar novamente" testID="retry-performance" secondary onPress={retry} />
@@ -251,14 +252,14 @@ export default function LaunchScreen() {
       accessibilityRole="button"
       accessibilityLabel={`Marcar ${formatRehearsalBadge(lastPerformance.kind, lastPerformance.number)} para ensaio`}
       onPress={openRehearsalSheet}
-      style={styles.rehearsalButton}
+      className="self-center min-h-[42px] justify-center px-[18px] py-[9px] rounded-pill bg-accentSoft border border-borderStrong"
     >
-      <Text style={styles.rehearsalButtonText}>
+      <Text className="text-accent text-[15px] font-semibold">
         Marcar [{formatRehearsalBadge(lastPerformance.kind, lastPerformance.number)}] para ensaio
       </Text>
     </Pressable> : null}
 
-    {rehearsalConfirmation ? <Text accessibilityRole="alert" testID="rehearsal-confirmation" style={styles.rehearsalConfirmation}>
+    {rehearsalConfirmation ? <Text accessibilityRole="alert" testID="rehearsal-confirmation" className="text-accent text-[14px] text-center">
       {rehearsalConfirmation}
     </Text> : null}
 
@@ -269,9 +270,9 @@ export default function LaunchScreen() {
           testID={`service-type-${value}`}
           accessibilityRole="button"
           onPress={() => selectServiceType(value)}
-          style={[styles.sheetOption, serviceType === value && styles.sheetOptionSelected]}
+          className={`min-h-[48px] justify-center px-[14px] py-2.5 rounded-field border ${serviceType === value ? 'bg-accent border-accent' : 'bg-surfaceMuted border-border'}`}
         >
-          <Text style={[styles.sheetOptionText, serviceType === value && styles.sheetOptionTextSelected]}>{serviceLabels[value]}</Text>
+          <Text className={`text-[16px] font-semibold ${serviceType === value ? 'text-onAccent' : 'text-accent'}`}>{serviceLabels[value]}</Text>
         </Pressable>
       ))}
     </BottomSheet>
@@ -285,9 +286,9 @@ export default function LaunchScreen() {
             accessibilityRole="button"
             accessibilityLabel={positionLabels[value]}
             onPress={() => selectPosition(value)}
-            style={[styles.positionOption, position === value && styles.positionOptionSelected]}
+            className={`min-w-[56px] min-h-[48px] justify-center items-center px-3 rounded-field border ${position === value ? 'bg-accent border-accent' : 'bg-surfaceMuted border-border'}`}
           >
-            <Text style={[styles.positionOptionText, position === value && styles.positionOptionTextSelected]}>{positionShortLabels[value]}</Text>
+            <Text className={`text-[16px] font-bold ${position === value ? 'text-onAccent' : 'text-accent'}`}>{positionShortLabels[value]}</Text>
           </Pressable>
         ))}
       </View>
@@ -300,9 +301,9 @@ export default function LaunchScreen() {
           testID={`song-kind-${value}`}
           accessibilityRole="button"
           onPress={() => selectSongKind(value)}
-          style={[styles.sheetOption, songKind === value && styles.sheetOptionSelected]}
+          className={`min-h-[48px] justify-center px-[14px] py-2.5 rounded-field border ${songKind === value ? 'bg-accent border-accent' : 'bg-surfaceMuted border-border'}`}
         >
-          <Text style={[styles.sheetOptionText, songKind === value && styles.sheetOptionTextSelected]}>{value === 'hymn' ? 'Hino' : 'Coro'}</Text>
+          <Text className={`text-[16px] font-semibold ${songKind === value ? 'text-onAccent' : 'text-accent'}`}>{value === 'hymn' ? 'Hino' : 'Coro'}</Text>
         </Pressable>
       ))}
     </BottomSheet>
@@ -321,7 +322,7 @@ export default function LaunchScreen() {
         placeholder="Ex.: andamento lento na 2ª estrofe"
         multiline
       />
-      {rehearsalError ? <Text accessibilityRole="alert" testID="rehearsal-error" style={styles.error}>{rehearsalError}</Text> : null}
+      {rehearsalError ? <Text accessibilityRole="alert" testID="rehearsal-error" className="text-danger text-[14px]">{rehearsalError}</Text> : null}
       <Button
         label={savingRehearsal ? 'Salvando…' : 'Salvar'}
         testID="rehearsal-save-button"
@@ -333,108 +334,7 @@ export default function LaunchScreen() {
 
 const styles = StyleSheet.create({
   contextRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
-  contextButton: {
-    minHeight: 40,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#d2dfd4',
-    backgroundColor: '#fff',
-  },
-  contextText: { color: '#235a45', fontSize: 15, fontWeight: '600' },
-  positionPill: {
-    alignSelf: 'flex-start',
-    minHeight: 38,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 19,
-    backgroundColor: '#edf3ee',
-    borderWidth: 1,
-    borderColor: '#d2dfd4',
-  },
-  positionText: { color: '#235a45', fontSize: 15, fontWeight: '600' },
   entryBlock: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 8, marginTop: 12 },
   entryRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
-  kindTrigger: {
-    width: 96,
-    minHeight: 58,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#d2dfd4',
-    backgroundColor: '#fff',
-  },
-  kindText: { color: '#235a45', fontSize: 16, fontWeight: '700' },
-  songInput: {
-    flex: 1,
-    minHeight: 58,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#d2dfd4',
-    backgroundColor: '#fff',
-    color: '#183d30',
-    fontSize: 26,
-    fontWeight: '700',
-    textAlign: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  okButton: {
-    width: 66,
-    minHeight: 58,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 12,
-    backgroundColor: '#235a45',
-  },
-  okButtonDisabled: { opacity: 0.45 },
-  okText: { color: '#fff', fontSize: 17, fontWeight: '800' },
-  error: { color: '#8a2f2f', fontSize: 14 },
-  draftBox: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: '#e1eee5' },
-  draftText: { color: '#183d30', fontSize: 14, lineHeight: 20 },
-  rehearsalButton: {
-    alignSelf: 'center',
-    minHeight: 42,
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-    borderRadius: 21,
-    backgroundColor: '#edf3ee',
-    borderWidth: 1,
-    borderColor: '#c7d8cb',
-  },
-  rehearsalButtonText: { color: '#235a45', fontSize: 15, fontWeight: '600' },
-  rehearsalConfirmation: { color: '#235a45', fontSize: 14, textAlign: 'center' },
-  sheetOption: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: '#f6f9f5',
-    borderWidth: 1,
-    borderColor: '#e0e5de',
-  },
-  sheetOptionSelected: { backgroundColor: '#235a45', borderColor: '#235a45' },
-  sheetOptionText: { color: '#235a45', fontSize: 16, fontWeight: '600' },
-  sheetOptionTextSelected: { color: '#fff' },
   positionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-  positionOption: {
-    minWidth: 56,
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: '#f6f9f5',
-    borderWidth: 1,
-    borderColor: '#e0e5de',
-  },
-  positionOptionSelected: { backgroundColor: '#235a45', borderColor: '#235a45' },
-  positionOptionText: { color: '#235a45', fontSize: 16, fontWeight: '700' },
-  positionOptionTextSelected: { color: '#fff' },
 });

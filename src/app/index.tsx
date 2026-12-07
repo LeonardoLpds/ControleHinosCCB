@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text } from '@/components/ui/typography';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import * as Linking from 'expo-linking';
@@ -81,15 +82,15 @@ export default function InicialScreen() {
   if (!configured) {
     return <Page>
       <Heading>Controle de Hinos</Heading>
-      <Text className="text-[15px] leading-[22px] text-[#27352e]">
+      <Text className="text-[15px] leading-[22px] text-text">
         Configure um projeto Supabase e as variáveis EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (ou a chave anon legada EXPO_PUBLIC_SUPABASE_ANON_KEY) para iniciar. As chaves publishable e anon são públicas e apropriadas para o cliente com RLS; nunca use service_role.
       </Text>
-      <Text className="text-[14px] text-[#64736a]">Consulte docs/PILOT.md para migrations e validação local.</Text>
+      <Text className="text-[14px] text-textSecondary">Consulte docs/PILOT.md para migrations e validação local.</Text>
     </Page>;
   }
 
   if (!ready) {
-    return <Page><Heading>Controle de Hinos</Heading><ActivityIndicator color="#235a45" /></Page>;
+    return <Page><Heading>Controle de Hinos</Heading><ActivityIndicator colorClassName="text-accent" /></Page>;
   }
 
   if (session && membership) return <Redirect href={initialRoute(role) as Href} />;
@@ -157,26 +158,26 @@ export default function InicialScreen() {
         autoCapitalize="words"
         autoCorrect={false}
       />
-      {suggestions.length ? <View className="overflow-hidden rounded-xl border border-[#e0e5de] bg-white">
+      {suggestions.length ? <View className="overflow-hidden rounded-field border border-border bg-surface">
         {suggestions.map((item) => <Pressable
           key={item.id}
           testID={`congregation-suggestion-${item.id}`}
           accessibilityRole="button"
           onPress={() => selectSuggestion(item)}
-          className="gap-0.5 border-t border-t-[#eef1ed] px-[14px] py-[11px]"
+          className="gap-0.5 border-t border-t-border px-[14px] py-[11px]"
         >
-          <Text className="text-[15px] font-semibold text-[#183d30]">{item.name}</Text>
-          {item.city ? <Text className="text-[13px] text-[#64736a]">{item.city}</Text> : null}
+          <Text className="text-[15px] font-semibold text-text">{item.name}</Text>
+          {item.city ? <Text className="text-[13px] text-textSecondary">{item.city}</Text> : null}
         </Pressable>)}
       </View> : null}
       <Button label="Entrar" testID="initial-enter-button" onPress={() => void enter()} />
-      {submitting || busy ? <ActivityIndicator color="#235a45" /> : null}
+      {submitting || busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
       <View className="mt-1 flex-row justify-between px-1">
         <Pressable testID="initial-have-account" accessibilityRole="button" onPress={() => setPanel(panel === 'account' ? null : 'account')}>
-          <Text className="text-[13px] font-semibold text-[#235a45]">Já tenho conta</Text>
+          <Text className="text-[13px] font-semibold text-accent">Já tenho conta</Text>
         </Pressable>
         <Pressable testID="initial-invite" accessibilityRole="button" onPress={() => { setInviteAutoAccept(false); setInviteOpen(true); }}>
-          <Text className="text-[13px] font-semibold text-[#235a45]">Entrar com convite</Text>
+          <Text className="text-[13px] font-semibold text-accent">Entrar com convite</Text>
         </Pressable>
       </View>
       {panel === 'account' ? <SignInModal visible onClose={() => setPanel(null)} /> : null}

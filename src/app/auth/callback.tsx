@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
+import { Text } from '@/components/ui/typography';
 import { supabase } from '@/lib/supabase';
 
 export default function AuthCallback() {
@@ -28,7 +29,7 @@ export default function AuthCallback() {
     }).catch((authError: unknown) => setError(authError instanceof Error ? authError.message : 'Não foi possível concluir o acesso.'));
   }, [url]);
 
-  return <View style={styles.container}>{error ? <Text style={styles.text}>{error}</Text> : <><ActivityIndicator color="#235a45" /><Text style={styles.text}>Confirmando acesso…</Text></>}</View>;
+  return <View style={styles.container} className="bg-bg">{error ? <Text className="text-text text-[16px] text-center">{error}</Text> : <><ActivityIndicator colorClassName="text-accent" /><Text className="text-text text-[16px] text-center">Confirmando acesso…</Text></>}</View>;
 }
 
-const styles = StyleSheet.create({ container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 14, backgroundColor: '#f7f7f2' }, text: { color: '#183d30', fontSize: 16, textAlign: 'center' } });
+const styles = StyleSheet.create({ container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 14 } });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/typography';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useSession } from '@/context/session-context';
@@ -99,39 +100,41 @@ export function AppDrawer({ children }: { children: ReactNode }) {
         accessibilityRole="button"
         onPress={() => onItemPress(key)}
         style={styles.item}
+        className="bg-surfaceMuted"
       >
-        <Text style={styles.itemText}>{labels[key]}</Text>
+        <Text className="text-accent text-[15px] font-semibold">{labels[key]}</Text>
       </Pressable>
     );
   }
 
   return (
-    <View style={styles.shell}>
-      <View style={styles.header}>
+    <View style={styles.shell} className="bg-bg">
+      <View style={styles.header} className="bg-surface border-b border-border">
         <Pressable
           testID="open-drawer"
           accessibilityRole="button"
           accessibilityLabel="Abrir menu"
           onPress={() => setOpen(true)}
           style={styles.menuButton}
+          className="bg-accentSoft"
         >
-          <Text style={styles.menuIcon}>☰</Text>
+          <Text className="text-accent text-[22px]">☰</Text>
         </Pressable>
         <View style={styles.headerText}>
-          <Text numberOfLines={1} style={styles.headerTitle}>{congregationName}</Text>
-          {membership ? <Text numberOfLines={1} style={styles.headerSubtitle}>{`${membership.display_name} · ${roleLabel(membership.role)}`}</Text> : null}
+          <Text numberOfLines={1} className="text-text text-[16px] font-bold">{congregationName}</Text>
+          {membership ? <Text numberOfLines={1} className="text-textSecondary text-[13px] mt-0.5">{`${membership.display_name} · ${roleLabel(membership.role)}`}</Text> : null}
         </View>
       </View>
       <View style={styles.body}>{children}</View>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
-        <View style={styles.overlay}>
+        <View style={styles.overlay} className="bg-scrim">
           <Pressable testID="close-drawer" accessibilityRole="button" accessibilityLabel="Fechar menu" onPress={close} style={styles.backdrop} />
-          <View style={styles.panel}>
+          <View style={styles.panel} className="bg-surface shadow-overlay">
             <ScrollView contentContainerStyle={styles.panelContent} keyboardShouldPersistTaps="handled">
-              <View style={styles.panelHeader}>
-                <Text style={styles.panelTitle}>{congregationName}</Text>
-                {membership ? <Text style={styles.panelSubtitle}>{`${membership.display_name} · ${roleLabel(membership.role)}`}</Text> : null}
+              <View style={styles.panelHeader} className="border-b border-border">
+                <Text className="text-text text-[20px] font-extrabold">{congregationName}</Text>
+                {membership ? <Text className="text-textSecondary text-[14px]">{`${membership.display_name} · ${roleLabel(membership.role)}`}</Text> : null}
               </View>
 
               {message ? <Notice>{message}</Notice> : null}
@@ -140,10 +143,10 @@ export function AppDrawer({ children }: { children: ReactNode }) {
               <View style={styles.group}>{governanceItems.filter((key) => items.includes(key)).map(renderItem)}</View>
               <View style={styles.group}>{accountItems.filter((key) => items.includes(key)).map(renderItem)}</View>
 
-              {busy ? <Text style={styles.panelText}>Processando…</Text> : null}
+              {busy ? <Text className="text-text text-[15px] leading-[22px]">Processando…</Text> : null}
             </ScrollView>
-            <View style={styles.footer}>
-              <Text style={styles.footerText}>☕ Apoiar projeto no Ko-fi</Text>
+            <View style={styles.footer} className="border-t border-border">
+              <Text className="text-textSecondary text-[13px] text-center">☕ Apoiar projeto no Ko-fi</Text>
             </View>
           </View>
         </View>
@@ -156,25 +159,17 @@ export function AppDrawer({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  shell: { flex: 1, backgroundColor: '#f7f7f2' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#e0e5de' },
-  menuButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#edf3ee' },
-  menuIcon: { fontSize: 22, color: '#235a45' },
+  shell: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
+  menuButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   headerText: { flex: 1 },
-  headerTitle: { color: '#183d30', fontSize: 16, fontWeight: '700' },
-  headerSubtitle: { color: '#64736a', fontSize: 13, marginTop: 2 },
   body: { flex: 1 },
-  overlay: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', backgroundColor: 'rgba(15,32,25,0.45)' },
+  overlay: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end' },
   backdrop: { flex: 1 },
-  panel: { width: '86%', maxWidth: 340, backgroundColor: '#fff', height: '100%' },
+  panel: { width: '86%', maxWidth: 340, height: '100%' },
   panelContent: { padding: 20, gap: 16 },
-  panelHeader: { borderBottomWidth: 1, borderBottomColor: '#e8ece7', paddingBottom: 14, gap: 4 },
-  panelTitle: { color: '#183d30', fontSize: 20, fontWeight: '800' },
-  panelSubtitle: { color: '#64736a', fontSize: 14 },
-  panelText: { color: '#27352e', fontSize: 15, lineHeight: 22 },
+  panelHeader: { paddingBottom: 14, gap: 4 },
   group: { gap: 8 },
-  item: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: '#f6f9f5' },
-  itemText: { color: '#235a45', fontSize: 15, fontWeight: '600' },
-  footer: { borderTopWidth: 1, borderTopColor: '#e8ece7', padding: 16 },
-  footerText: { color: '#64736a', fontSize: 13, textAlign: 'center' },
+  item: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12 },
+  footer: { padding: 16 },
 });

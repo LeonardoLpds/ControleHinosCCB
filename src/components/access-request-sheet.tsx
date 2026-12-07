@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import { getRequestableRoles } from '@/lib/access-requests';
 import type { RequestableRole } from '@/lib/access-requests';
@@ -19,11 +20,11 @@ export function AccessRequestSheet({ visible, onClose }: { visible: boolean; onC
 
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Solicitar Acesso" testID="access-request-sheet">
-      <Text style={styles.hint}>
+      <Text className="text-textSecondary text-[14px] leading-5">
         Escolha o nível de acesso que deseja solicitar. Um administrador da Comum Congregação aprova o pedido.
       </Text>
-      {sentRole ? <Text accessibilityRole="alert" style={styles.success}>{`Solicitação de ${roleLabels[sentRole]} enviada ao Admin.`}</Text> : null}
-      <View style={styles.options}>
+      {sentRole ? <Text accessibilityRole="alert" className="text-text p-3 bg-accentSoft rounded-field text-[14px]">{`Solicitação de ${roleLabels[sentRole]} enviada ao Admin.`}</Text> : null}
+      <View className="gap-2">
         {options.map((target) => (
           <Button
             key={target}
@@ -33,15 +34,9 @@ export function AccessRequestSheet({ visible, onClose }: { visible: boolean; onC
           />
         ))}
       </View>
-      {options.length === 0 ? <Text style={styles.hint}>Você já possui o acesso máximo desta Comum Congregação.</Text> : null}
-      {busy ? <Text style={styles.hint}>Enviando…</Text> : null}
+      {options.length === 0 ? <Text className="text-textSecondary text-[14px] leading-5">Você já possui o acesso máximo desta Comum Congregação.</Text> : null}
+      {busy ? <Text className="text-textSecondary text-[14px] leading-5">Enviando…</Text> : null}
       <Button label="Fechar" secondary onPress={onClose} />
     </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  hint: { color: '#64736a', fontSize: 14, lineHeight: 20 },
-  success: { color: '#183d30', padding: 12, backgroundColor: '#e1eee5', borderRadius: 10, fontSize: 14 },
-  options: { gap: 8 },
-});

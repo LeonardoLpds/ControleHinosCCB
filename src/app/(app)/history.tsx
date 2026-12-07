@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import type { Performance } from '@/context/session-context';
 import type { Position, ServiceType, SongKind } from '@/lib/domain';
@@ -116,7 +117,7 @@ export default function HistoryScreen() {
 
   return <Page>
     {message ? <Notice>{message}</Notice> : null}
-    {busy ? <ActivityIndicator color="#235a45" /> : null}
+    {busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
 
     <Card title="Histórico de Cultos">
       <Field
@@ -139,13 +140,13 @@ export default function HistoryScreen() {
       {filteredServices.map((service) => {
         const rows = filterPerformances(performances, { serviceId: service.id, includeRemoved });
         const serviceActive = service.removed_at === null;
-        return <View key={service.id} testID={`history-service-${service.id}`} style={uiStyles.service}>
-          <Text style={uiStyles.serviceTitle}>
+        return <View key={service.id} testID={`history-service-${service.id}`} style={uiStyles.service} className="border-t border-border">
+          <Text style={uiStyles.serviceTitle} className="text-accent">
             {formatIsoDate(service.service_date)} · {serviceLabels[service.service_type]}{service.removed_at ? ' · removido' : ''}
           </Text>
 
           {rows.map((item) => item.removed_at !== null ? <View key={item.id} style={uiStyles.historyRow}>
-            <Text style={uiStyles.body}>Removido: {formatPerformanceRow(item)}</Text>
+            <Text style={uiStyles.body} className="text-text">Removido: {formatPerformanceRow(item)}</Text>
             {canRestore ? <Button
               label="Restaurar"
               secondary
@@ -153,7 +154,7 @@ export default function HistoryScreen() {
               onPress={() => rpc('restore_performance', { target_id: item.id }, 'Execução restaurada.')}
             /> : null}
           </View> : <View key={item.id} style={uiStyles.historyRow}>
-            <Text style={uiStyles.body}>{formatPerformanceRow(item)}</Text>
+            <Text style={uiStyles.body} className="text-text">{formatPerformanceRow(item)}</Text>
             {serviceActive ? <>
               {canEdit ? <Button label="Corrigir" secondary testID={`history-edit-${item.id}`} onPress={() => openEdit(item)} /> : null}
               {canRemove ? <Button label="Remover" secondary testID={`history-remove-${item.id}`} onPress={() => rpc('remove_performance', { target_id: item.id }, 'Execução removida.')} /> : null}
@@ -161,7 +162,7 @@ export default function HistoryScreen() {
             </> : null}
           </View>)}
 
-          {rows.length === 0 ? <Text style={uiStyles.body}>Nenhuma execução registrada.</Text> : null}
+          {rows.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhuma execução registrada.</Text> : null}
 
           {canManage ? <Button
             label={service.removed_at ? 'Restaurar Culto' : 'Remover Culto'}
@@ -172,8 +173,8 @@ export default function HistoryScreen() {
         </View>;
       })}
 
-      {services.length === 0 ? <Text style={uiStyles.body}>Nenhum Culto registrado ainda.</Text> : null}
-      {services.length > 0 && filteredServices.length === 0 ? <Text style={uiStyles.body}>Nenhum Culto com estes filtros.</Text> : null}
+      {services.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhum Culto registrado ainda.</Text> : null}
+      {services.length > 0 && filteredServices.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhum Culto com estes filtros.</Text> : null}
     </Card>
 
     <BottomSheet visible={editing !== null} onClose={closeEdit} title="Corrigir execução" testID="history-edit-sheet">
@@ -198,13 +199,13 @@ export default function HistoryScreen() {
         selected={editPosition}
         onSelect={(value) => setEditPosition(value as Position)}
       />
-      {editError ? <Text accessibilityRole="alert" testID="history-edit-error" style={styles.error}>{editError}</Text> : null}
+      {editError ? <Text accessibilityRole="alert" testID="history-edit-error" className="text-danger text-[14px]">{editError}</Text> : null}
       <Button label="Salvar correção" testID="history-edit-save" onPress={saveEdit} />
       <Button label="Cancelar" secondary onPress={closeEdit} />
     </BottomSheet>
 
     <BottomSheet visible={rehearsalTarget !== null} onClose={closeRehearsal} title="Marcar para ensaio" testID="history-rehearsal-sheet">
-      {rehearsalTarget ? <Text style={uiStyles.body}>{formatPerformanceCode(rehearsalTarget)} · {positionLabels[rehearsalTarget.position]}</Text> : null}
+      {rehearsalTarget ? <Text style={uiStyles.body} className="text-text">{formatPerformanceCode(rehearsalTarget)} · {positionLabels[rehearsalTarget.position]}</Text> : null}
       <Field
         label="Motivo"
         testID="history-rehearsal-reason"
@@ -213,13 +214,9 @@ export default function HistoryScreen() {
         placeholder="Ex.: andamento lento na 2ª estrofe"
         multiline
       />
-      {rehearsalError ? <Text accessibilityRole="alert" testID="history-rehearsal-error" style={styles.error}>{rehearsalError}</Text> : null}
+      {rehearsalError ? <Text accessibilityRole="alert" testID="history-rehearsal-error" className="text-danger text-[14px]">{rehearsalError}</Text> : null}
       <Button label="Salvar" testID="history-rehearsal-save" onPress={saveRehearsal} />
       <Button label="Cancelar" secondary onPress={closeRehearsal} />
     </BottomSheet>
   </Page>;
 }
-
-const styles = {
-  error: { color: '#8a2f2f', fontSize: 14 },
-} as const;

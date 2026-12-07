@@ -1,4 +1,8 @@
 import '../global.css';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Redirect, Stack, ThemeProvider, usePathname } from 'expo-router';
 import type { Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -25,7 +29,23 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
-  useEffect(() => { void SplashScreen.hideAsync(); }, []);
+  const [fontsLoaded, fontError] = useFonts([
+    {
+      fontFamily: 'Inter',
+      fontDefinitions: [
+        { path: Inter_400Regular, weight: 400 },
+        { path: Inter_500Medium, weight: 500 },
+        { path: Inter_600SemiBold, weight: 600 },
+      ],
+    },
+  ]);
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) void SplashScreen.hideAsync();
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) return null;
+
   return (
     <SessionProvider>
       <RootNavigator />

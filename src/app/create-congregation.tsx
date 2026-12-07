@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/typography';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Button, Caption, Field, Heading, Notice, Page } from '@/components/ui-kit';
@@ -50,7 +51,7 @@ export default function CreateCongregationScreen() {
       onPress={() => router.back()}
       style={styles.back}
     >
-      <Text style={styles.backText}>←</Text>
+      <Text className="text-accent text-[22px]">←</Text>
     </Pressable>
     <Heading>Nova Comum Congregação</Heading>
     {message ? <Notice>{message}</Notice> : null}
@@ -69,13 +70,12 @@ export default function CreateCongregationScreen() {
         onSubmitEditing={() => void enter()}
       />
       <Button label="Entrar" testID="create-congregation-submit" onPress={() => void enter()} />
-      {submitting || busy ? <ActivityIndicator color="#235a45" /> : null}
+      {submitting || busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
     </View>
   </Page>;
 }
 
 const styles = StyleSheet.create({
   back: { alignSelf: 'flex-start', paddingVertical: 4, paddingRight: 12 },
-  backText: { color: '#235a45', fontSize: 22 },
   form: { gap: 12, marginTop: 8 },
 });

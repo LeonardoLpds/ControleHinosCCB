@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
+import { useCSSVariable } from 'uniwind';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/ui-kit';
+import { Text } from '@/components/ui/typography';
 
 type ServiceDateFieldProps = {
   value: string;
@@ -27,6 +29,7 @@ function toIsoDate(date: Date): string {
 export function ServiceDateField({ value, label, onChange }: ServiceDateFieldProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(() => parseIsoDate(value));
+  const accentColor = useCSSVariable('--color-accent') as string | undefined;
 
   function openPicker() {
     setDraft(parseIsoDate(value));
@@ -40,18 +43,24 @@ export function ServiceDateField({ value, label, onChange }: ServiceDateFieldPro
 
   return (
     <>
-      <Pressable testID="service-date-trigger" accessibilityRole="button" onPress={openPicker} style={styles.trigger}>
-        <Text style={styles.label}>{label} 📅</Text>
+      <Pressable
+        testID="service-date-trigger"
+        accessibilityRole="button"
+        onPress={openPicker}
+        style={styles.trigger}
+        className="border border-borderStrong bg-surface"
+      >
+        <Text className="text-accent text-[15px] font-semibold">{label} 📅</Text>
       </Pressable>
       <BottomSheet visible={open} onClose={() => setOpen(false)} title="Data do culto">
-        <Text style={styles.hint}>Escolha a data do culto, inclusive para lançamentos retroativos.</Text>
+        <Text className="text-textSecondary text-[14px]">Escolha a data do culto, inclusive para lançamentos retroativos.</Text>
         {open ? <DateTimePicker
           testID="service-date"
           value={draft}
           mode="date"
           display={Platform.OS === 'ios' ? 'inline' : 'default'}
           presentation={Platform.OS === 'android' ? 'dialog' : undefined}
-          accentColor="#235a45"
+          accentColor={accentColor}
           positiveButton={{ label: 'Confirmar' }}
           negativeButton={{ label: 'Cancelar' }}
           onValueChange={(_event, date) => {
@@ -77,10 +86,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#d2dfd4',
-    backgroundColor: '#fff',
   },
-  label: { color: '#235a45', fontSize: 15, fontWeight: '600' },
-  hint: { color: '#64736a', fontSize: 14 },
 });

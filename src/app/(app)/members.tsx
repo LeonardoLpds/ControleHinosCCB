@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import type { Href } from 'expo-router';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import { isLastAdmin } from '@/lib/access-requests';
 import { isAdmin, roleLabels } from '@/lib/rbac';
@@ -28,13 +29,13 @@ export default function MembersScreen() {
 
   return <Page>
     {message ? <Notice>{message}</Notice> : null}
-    {busy ? <Text style={uiStyles.body}>Processando…</Text> : null}
+    {busy ? <Text style={uiStyles.body} className="text-text">Processando…</Text> : null}
     {lastAdmin ? <Notice>Você é o único admin desta Comum Congregação. Promova outro membro antes de sair, ser removido ou mudar seu próprio papel.</Notice> : null}
 
     <Card title="Solicitações de acesso pendentes">
-      {requests.length === 0 ? <Text style={uiStyles.body}>Nenhuma solicitação pendente.</Text> : null}
-      {requests.map((request) => <View key={request.id} style={uiStyles.row}>
-        <Text style={uiStyles.body}>
+      {requests.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhuma solicitação pendente.</Text> : null}
+      {requests.map((request) => <View key={request.id} style={uiStyles.row} className="border-t border-border">
+        <Text style={uiStyles.body} className="text-text">
           {`Membro ${request.user_id.slice(0, 8)} solicitou ${roleLabels[request.requested_role]}`}
         </Text>
         <Button
@@ -52,8 +53,8 @@ export default function MembersScreen() {
     </Card>
 
     <Card title="Membros da Comum Congregação">
-      {members.map((member) => <View key={member.user_id} style={uiStyles.row}>
-        <Text style={uiStyles.body}>
+      {members.map((member) => <View key={member.user_id} style={uiStyles.row} className="border-t border-border">
+        <Text style={uiStyles.body} className="text-text">
           {`${member.display_name} · ${roleLabels[member.role]}${member.user_id === currentUserId ? ' (você)' : ''}`}
         </Text>
         {member.user_id === currentUserId ? null : <>
@@ -71,7 +72,7 @@ export default function MembersScreen() {
           />
         </>}
       </View>)}
-      {members.length === 0 ? <Text style={uiStyles.body}>Nenhum membro encontrado.</Text> : null}
+      {members.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhum membro encontrado.</Text> : null}
     </Card>
   </Page>;
 }

@@ -1,14 +1,19 @@
 /**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
+ * Reads the semantic color tokens from the active Uniwind theme. The values
+ * live in `src/global.css`; this hook only resolves them.
  */
 
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useCSSVariable } from 'uniwind';
+
+import { themeColorNames } from '@/constants/theme';
+import type { ThemeColor } from '@/constants/theme';
+
+const tokenNames = themeColorNames.map((name) => `--color-${name}`);
 
 export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? 'dark' : 'light';
+  const values = useCSSVariable(tokenNames) as (string | undefined)[];
 
-  return Colors[theme];
+  return Object.fromEntries(
+    themeColorNames.map((name, index) => [name, values[index] ?? '']),
+  ) as Record<ThemeColor, string>;
 }

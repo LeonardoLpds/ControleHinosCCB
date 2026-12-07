@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import { getAccountLinkLabel, isGoogleOAuthEnabled } from '@/lib/account-recovery';
 import { isValidEmail } from '@/lib/email-validation';
@@ -31,7 +31,7 @@ export function SignInModal({ visible, onClose }: ModalProps) {
 
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Já tenho conta" testID="sign-in-sheet">
-      <Text style={styles.hint}>Entre para recuperar sua Comum Congregação e seu histórico neste aparelho.</Text>
+      <Text className="text-textSecondary text-[14px] leading-5">Entre para recuperar sua Comum Congregação e seu histórico neste aparelho.</Text>
       <PickerRow values={signInModes} selected={mode} onSelect={setMode} testIDPrefix="sign-in-mode" />
       <Field
         label="E-mail"
@@ -59,7 +59,7 @@ export function SignInModal({ visible, onClose }: ModalProps) {
         onPress={() => { void submit(); }}
       />
       {googleEnabled ? <Button label="Entrar com Google" testID="sign-in-google" secondary onPress={() => { void signInWithGoogle(); }} /> : null}
-      {busy ? <Text style={styles.hint}>Processando…</Text> : null}
+      {busy ? <Text className="text-textSecondary text-[14px] leading-5">Processando…</Text> : null}
       <Button label="Fechar" secondary onPress={onClose} />
     </BottomSheet>
   );
@@ -84,7 +84,7 @@ export function AccountLinkModal({ visible, onClose }: ModalProps) {
 
   return (
     <BottomSheet visible={visible} onClose={onClose} title={label} testID="account-link-sheet">
-      <Text style={styles.hint}>
+      <Text className="text-textSecondary text-[14px] leading-5">
         {hasEmail
           ? 'Defina uma senha ou vincule o Google para entrar em outros aparelhos sem perder seu histórico.'
           : 'Crie sua conta para entrar em outros aparelhos sem perder seu histórico.'}
@@ -111,12 +111,8 @@ export function AccountLinkModal({ visible, onClose }: ModalProps) {
       {message ? <Notice>{message}</Notice> : null}
       <Button label="Salvar e-mail e senha" testID="drawer-account-link" onPress={() => { void submit(); }} />
       {googleEnabled ? <Button label={hasEmail ? 'Vincular Google' : 'Criar conta com Google'} testID="account-link-google" secondary onPress={() => { void linkGoogle(); }} /> : null}
-      {busy ? <Text style={styles.hint}>Processando…</Text> : null}
+      {busy ? <Text className="text-textSecondary text-[14px] leading-5">Processando…</Text> : null}
       <Button label="Fechar" secondary onPress={onClose} />
     </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  hint: { color: '#64736a', fontSize: 14, lineHeight: 20 },
-});
