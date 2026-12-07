@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/typography';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -8,7 +10,9 @@ import { useSession } from '@/context/session-context';
 import { initialRoute } from '@/lib/rbac';
 import { extractInviteCode } from '@/lib/invites';
 import { supabase } from '@/lib/supabase';
-import { Button, Field, Heading, Notice, Page } from '@/components/ui-kit';
+import { Button, ListRow, Notice, TextField } from '@/components/kit';
+import { useBreakpoints } from '@/hooks/use-breakpoints';
+import { pageGutters } from '@/lib/layout';
 import { RedeemInviteModal } from '@/components/redeem-invite-modal';
 import { SignInModal } from '@/components/account-modals';
 
@@ -16,6 +20,43 @@ type CongregationSuggestion = { id: string; name: string; city: string | null; s
 type Panel = 'account' | null;
 
 const SEARCH_DEBOUNCE_MS = 200;
+const HOME_CONTENT_WIDTH = 400;
+
+/**
+ * Home shell: a vertically centered column capped at 400, with the responsive
+ * gutters from the shared breakpoint scale. It is not `Page` because the home
+ * column centers instead of growing from the top.
+ */
+function HomeFrame({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const { breakpoint } = useBreakpoints();
+  const gutter = pageGutters[breakpoint];
+
+  return (
+    <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        className="flex-1 bg-bg"
+        contentContainerClassName="flex-grow bg-bg"
+        contentContainerStyle={{
+          paddingTop: gutter + insets.top,
+          paddingBottom: gutter + insets.bottom,
+          paddingHorizontal: gutter,
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View className="flex-grow justify-center">
+          <View className="w-full self-center gap-3" style={{ maxWidth: HOME_CONTENT_WIDTH }}>
+            {children}
+          </View>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+function HomeTitle() {
+  return <Text accessibilityRole="header" className="text-[28px] font-semibold text-text">Controle de Hinos</Text>;
+}
 
 export default function InicialScreen() {
   const {
@@ -80,17 +121,17 @@ export default function InicialScreen() {
   }, [inviteFromUrl]);
 
   if (!configured) {
-    return <Page width="form" edges={['top', 'bottom']}>
-      <Heading>Controle de Hinos</Heading>
+    return <HomeFrame>
+      <HomeTitle />
       <Text className="text-[15px] leading-[22px] text-text">
         Configure um projeto Supabase e as variáveis EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (ou a chave anon legada EXPO_PUBLIC_SUPABASE_ANON_KEY) para iniciar. As chaves publishable e anon são públicas e apropriadas para o cliente com RLS; nunca use service_role.
       </Text>
       <Text className="text-[14px] text-textSecondary">Consulte docs/PILOT.md para migrations e validação local.</Text>
-    </Page>;
+    </HomeFrame>;
   }
 
   if (!ready) {
-    return <Page width="form" edges={['top', 'bottom']}><Heading>Controle de Hinos</Heading><ActivityIndicator colorClassName="text-accent" /></Page>;
+    return <HomeFrame><HomeTitle /><ActivityIndicator colorClassName="text-accent" /></HomeFrame>;
   }
 
   if (session && membership) return <Redirect href={initialRoute(role) as Href} />;
@@ -138,50 +179,52 @@ export default function InicialScreen() {
     }
   }
 
-  return <Page width="form" edges={['top', 'bottom']}>
-    <View className="mt-24 gap-3">
-      <Heading>Controle de Hinos</Heading>
-      {message ? <Notice>{message}</Notice> : null}
-      <Field
-        label="Nome"
-        testID="initial-name-input"
-        value={name}
-        onChangeText={setName}
-        autoCapitalize="words"
-        textContentType="name"
+  return <HomeFrame>
+    <HomeTitle />
+    {message ? <Notice>{message}</Notice> : null}
+    <TextField
+      label="Nome"
+      testID="initial-name-input"
+      value={name}
+      onChangeText={setName}
+      autoCapitalize="words"
+      textContentType="name"
+    />
+    <TextField
+      label="Comum Congregação"
+      testID="initial-congregation-input"
+      value={congregationQuery}
+      onChangeText={changeCongregation}
+      autoCapitalize="words"
+      autoCorrect={false}
+    />
+    {suggestions.length ? <View testID="congregation-suggestions">
+      {suggestions.map((item, index) => <ListRow
+        key={item.id}
+        testID={`congregation-suggestion-${item.id}`}
+        title={item.name}
+        subtitle={item.city ?? undefined}
+        divider={index > 0}
+        onPress={() => selectSuggestion(item)}
+      />)}
+    </View> : null}
+    <Button label="Entrar" testID="initial-enter-button" onPress={() => void enter()} />
+    {submitting || busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
+    <View className="mt-1 flex-row justify-between">
+      <Button
+        label="Já tenho conta"
+        variant="text"
+        testID="initial-have-account"
+        onPress={() => setPanel(panel === 'account' ? null : 'account')}
       />
-      <Field
-        label="Comum Congregação"
-        testID="initial-congregation-input"
-        value={congregationQuery}
-        onChangeText={changeCongregation}
-        autoCapitalize="words"
-        autoCorrect={false}
+      <Button
+        label="Entrar com convite"
+        variant="text"
+        testID="initial-invite"
+        onPress={() => { setInviteAutoAccept(false); setInviteOpen(true); }}
       />
-      {suggestions.length ? <View className="overflow-hidden rounded-field border border-border bg-surface">
-        {suggestions.map((item) => <Pressable
-          key={item.id}
-          testID={`congregation-suggestion-${item.id}`}
-          accessibilityRole="button"
-          onPress={() => selectSuggestion(item)}
-          className="gap-0.5 border-t border-t-border px-[14px] py-[11px]"
-        >
-          <Text className="text-[15px] font-semibold text-text">{item.name}</Text>
-          {item.city ? <Text className="text-[13px] text-textSecondary">{item.city}</Text> : null}
-        </Pressable>)}
-      </View> : null}
-      <Button label="Entrar" testID="initial-enter-button" onPress={() => void enter()} />
-      {submitting || busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
-      <View className="mt-1 flex-row justify-between px-1">
-        <Pressable testID="initial-have-account" accessibilityRole="button" onPress={() => setPanel(panel === 'account' ? null : 'account')}>
-          <Text className="text-[13px] font-semibold text-accent">Já tenho conta</Text>
-        </Pressable>
-        <Pressable testID="initial-invite" accessibilityRole="button" onPress={() => { setInviteAutoAccept(false); setInviteOpen(true); }}>
-          <Text className="text-[13px] font-semibold text-accent">Entrar com convite</Text>
-        </Pressable>
-      </View>
-      {panel === 'account' ? <SignInModal visible onClose={() => setPanel(null)} /> : null}
     </View>
+    {panel === 'account' ? <SignInModal visible onClose={() => setPanel(null)} /> : null}
     {inviteOpen ? <RedeemInviteModal
       visible
       autoAccept={inviteAutoAccept}
@@ -189,5 +232,5 @@ export default function InicialScreen() {
       initialName={name}
       onClose={() => setInviteOpen(false)}
     /> : null}
-  </Page>;
+  </HomeFrame>;
 }
