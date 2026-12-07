@@ -55,7 +55,16 @@ export default function LaunchScreen() {
   const [rehearsalError, setRehearsalError] = useState('');
   const [rehearsalConfirmation, setRehearsalConfirmation] = useState('');
   const [savingRehearsal, setSavingRehearsal] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
   const inputRef = useRef<TextInputInstance>(null);
+
+  // Focus after the render that applies the submit result: focusing during the
+  // event handler loses the race against the re-render on slower devices.
+  useEffect(() => {
+    if (!focusRequest) return;
+    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest]);
 
   const lastPerformance = getLastServicePerformance(services, performances, { serviceDate, serviceType });
 
@@ -68,7 +77,7 @@ export default function LaunchScreen() {
   if (!canWrite(role)) return <Redirect href={'/(app)/history' as Href} />;
 
   function focusInput() {
-    inputRef.current?.focus();
+    setFocusRequest((request) => request + 1);
   }
 
   function selectServiceType(value: ServiceType) {
