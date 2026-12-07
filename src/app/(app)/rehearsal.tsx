@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { Text } from '@/components/ui/typography';
 import { useFocusEffect } from 'expo-router';
 import { useSession } from '@/context/session-context';
@@ -17,7 +17,7 @@ import type { RehearsalItem } from '@/lib/rehearsal';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { canWrite } from '@/lib/rbac';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { Button, Card, Field, Notice, Page, PickerRow, uiStyles } from '@/components/ui-kit';
+import { Button, Card, Chip, ListRow, Notice, Page, SectionLabel, TextField } from '@/components/kit';
 
 export default function RehearsalScreen() {
   const { membership, role } = useSession();
@@ -129,13 +129,13 @@ export default function RehearsalScreen() {
 
   const renderItem = (item: RehearsalItem) => {
     const badge = formatRehearsalBadge(item.kind, item.number);
-    return <View key={item.id} testID={`rehearsal-item-${item.id}`} style={styles.item} className="border-t border-border">
-      <View style={styles.itemHeader}>
-        <Text className="min-w-[52px] text-center px-2.5 py-1.5 rounded-control bg-accentSoft text-accent text-[16px] font-bold">{badge}</Text>
-        {writable ? <Button
+    return <View key={item.id} testID={`rehearsal-item-${item.id}`} className="gap-1 border-t border-border pt-2">
+      <ListRow
+        title={badge}
+        trailing={writable ? <Button
           label={item.status === 'pending' ? 'Concluído' : 'Reabrir'}
           testID={`rehearsal-${item.status === 'pending' ? 'resolve' : 'reopen'}-${item.id}`}
-          secondary
+          variant="text"
           onPress={() => {
             if (item.status === 'pending') {
               void run(() => resolveRehearsalItem(item.id), `${badge} concluído.`);
@@ -143,37 +143,49 @@ export default function RehearsalScreen() {
               void run(() => reopenRehearsalItem(item.id), `${badge} reaberto.`);
             }
           }}
-        /> : null}
-      </View>
-      <Text style={uiStyles.body} className="text-text">{item.reason}</Text>
+        /> : undefined}
+      />
+      <Text className="px-3 pb-1 text-[15px] leading-[22px] text-text">{item.reason}</Text>
     </View>;
   };
 
   return <Page>
-    {error ? <Text accessibilityRole="alert" className="text-danger text-[14px]">{error}</Text> : null}
+    {error ? <Notice variant="danger" testID="rehearsal-error">{error}</Notice> : null}
     {notice ? <Notice>{notice}</Notice> : null}
 
     <Card title="Ensaio Mensal">
-      <Text style={uiStyles.body} className="text-text">Pendências de ensaio da Comum Congregação.</Text>
+      <Text className="text-[15px] leading-[22px] text-text">Pendências de ensaio da Comum Congregação.</Text>
       {writable ? <Button label="+ Adicionar manualmente" testID="rehearsal-add-button" onPress={openAddSheet} /> : null}
       {busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
       {loading ? <ActivityIndicator colorClassName="text-accent" /> : <>
-        <Text className="text-text text-[17px] font-bold mt-1.5">Pendentes</Text>
-        {pending.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhuma pendência de ensaio.</Text> : pending.map(renderItem)}
+        <SectionLabel>Pendentes</SectionLabel>
+        {pending.length === 0
+          ? <Text className="text-[15px] leading-[22px] text-textSecondary">Nenhuma pendência de ensaio.</Text>
+          : pending.map(renderItem)}
 
-        <Text className="text-text text-[17px] font-bold mt-1.5">Concluídos</Text>
-        {done.length === 0 ? <Text style={uiStyles.body} className="text-text">Nenhum item concluído.</Text> : done.map(renderItem)}
+        <SectionLabel>Concluídos</SectionLabel>
+        {done.length === 0
+          ? <Text className="text-[15px] leading-[22px] text-textSecondary">Nenhum item concluído.</Text>
+          : done.map(renderItem)}
       </>}
     </Card>
 
     <BottomSheet visible={addOpen} onClose={closeAddSheet} title="Adicionar para ensaio" testID="rehearsal-add-sheet">
-      <PickerRow
-        testIDPrefix="rehearsal-add-kind"
-        values={[['hymn', 'Hino'], ['chorus', 'Coro']] as const}
-        selected={addKind}
-        onSelect={(value) => { setAddKind(value as SongKind); setAddNumber(''); setAddError(''); }}
-      />
-      <Field
+      <View className="flex-row flex-wrap gap-2">
+        <Chip
+          label="Hino"
+          testID="rehearsal-add-kind-hymn"
+          selected={addKind === 'hymn'}
+          onPress={() => { setAddKind('hymn'); setAddNumber(''); setAddError(''); }}
+        />
+        <Chip
+          label="Coro"
+          testID="rehearsal-add-kind-chorus"
+          selected={addKind === 'chorus'}
+          onPress={() => { setAddKind('chorus'); setAddNumber(''); setAddError(''); }}
+        />
+      </View>
+      <TextField
         label={addKind === 'hymn' ? 'Hino (1 a 480)' : 'Coro (1 a 6)'}
         testID="rehearsal-add-number"
         value={addNumber}
@@ -182,7 +194,7 @@ export default function RehearsalScreen() {
         inputMode="numeric"
         maxLength={addKind === 'hymn' ? 3 : 1}
       />
-      <Field
+      <TextField
         label="Motivo"
         testID="rehearsal-add-reason"
         value={addReason}
@@ -190,13 +202,8 @@ export default function RehearsalScreen() {
         placeholder="Ex.: andamento lento na 2ª estrofe"
         multiline
       />
-      {addError ? <Text accessibilityRole="alert" testID="rehearsal-add-error" className="text-danger text-[14px]">{addError}</Text> : null}
+      {addError ? <Notice variant="danger" testID="rehearsal-add-error">{addError}</Notice> : null}
       <Button label={busy ? 'Salvando…' : 'Salvar'} testID="rehearsal-add-save" onPress={saveManual} />
     </BottomSheet>
   </Page>;
 }
-
-const styles = StyleSheet.create({
-  item: { paddingTop: 10, gap: 6 },
-  itemHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-});
