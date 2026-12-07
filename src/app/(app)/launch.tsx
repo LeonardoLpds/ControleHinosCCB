@@ -179,31 +179,30 @@ export default function LaunchScreen() {
         accessibilityRole="button"
         accessibilityLabel={`Tipo de culto: ${serviceLabels[serviceType]}`}
         onPress={() => setServiceSheetOpen(true)}
-        className="min-h-[40px] justify-center px-[14px] py-2 rounded-field border border-borderStrong bg-surface"
+        className="min-h-11 justify-center py-1 active:opacity-60"
       >
         <Text className="text-accent text-[15px] font-semibold">{serviceLabels[serviceType]} ✎</Text>
       </Pressable>
       <DateField value={serviceDate} label="Data do culto" onChange={setServiceDate} testID="service-date" />
+      <Pressable
+        testID="position-trigger"
+        accessibilityRole="button"
+        accessibilityLabel={`Posição litúrgica: ${positionShortLabels[position]}`}
+        onPress={() => setPositionSheetOpen(true)}
+        className="min-h-11 justify-center py-1 active:opacity-60"
+      >
+        <Text className="text-accent text-[15px] font-semibold">Posição: {positionShortLabels[position]} ▾</Text>
+      </Pressable>
     </View>
 
-    <Pressable
-      testID="position-trigger"
-      accessibilityRole="button"
-      accessibilityLabel={`Posição litúrgica: ${positionShortLabels[position]}`}
-      onPress={() => setPositionSheetOpen(true)}
-      className="self-start min-h-[38px] justify-center px-[14px] py-[7px] rounded-pill bg-accentSoft border border-borderStrong"
-    >
-      <Text className="text-accent text-[15px] font-semibold">Posição: {positionShortLabels[position]} ▾</Text>
-    </Pressable>
-
     <View style={styles.entryBlock}>
-      <View style={styles.entryRow}>
+      <View className="h-16 flex-row items-stretch overflow-hidden rounded-field border border-borderStrong bg-surface">
         <Pressable
           testID="song-kind-trigger"
           accessibilityRole="button"
           accessibilityLabel={`Tipo de música: ${songKind === 'hymn' ? 'Hino' : 'Coro'}`}
           onPress={() => setKindSheetOpen(true)}
-          className="w-[96px] min-h-[58px] justify-center items-center rounded-field border border-borderStrong bg-surface"
+          className="justify-center px-4 active:bg-accentSoft"
         >
           <Text className="text-accent text-[16px] font-bold">{songKind === 'hymn' ? 'Hino' : 'Coro'} ▾</Text>
         </Pressable>
@@ -221,7 +220,7 @@ export default function LaunchScreen() {
           placeholder={songKind === 'hymn' ? '000' : '0'}
           placeholderTextColorClassName="text-textTertiary"
           style={styles.songInput}
-          className="flex-1 min-h-[58px] rounded-field border border-borderStrong bg-surface text-text text-[26px] font-bold text-center px-3 py-2 focus:border-focus"
+          className="flex-1 min-w-0 bg-transparent text-text text-[26px] font-bold text-center px-2 py-2"
         />
         <Pressable
           testID="submit-performance"
@@ -229,9 +228,9 @@ export default function LaunchScreen() {
           accessibilityState={{ disabled: Boolean(draft) }}
           disabled={Boolean(draft)}
           onPress={submit}
-          className={`w-[66px] min-h-[58px] justify-center items-center rounded-field bg-accent active:bg-accentPressed ${draft ? 'opacity-45' : ''}`}
+          className={`justify-center items-center px-4 active:bg-accentSoft ${draft ? 'opacity-45' : ''}`}
         >
-          <Text className="text-onAccent text-[17px] font-extrabold">OK</Text>
+          <Text className="text-accent text-[17px] font-extrabold">OK</Text>
         </Pressable>
       </View>
       {validationError ? <Text accessibilityRole="alert" testID="song-validation-error" className="text-danger text-[14px]">{validationError}</Text> : null}
@@ -332,7 +331,6 @@ export default function LaunchScreen() {
 const styles = StyleSheet.create({
   contextRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   entryBlock: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 8, marginTop: 12 },
-  entryRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
   songInput: { minWidth: 0 },
   positionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
 });
