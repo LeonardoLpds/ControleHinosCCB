@@ -196,6 +196,7 @@ test('Quick Launch validates song ranges, advances the position and marks the la
   await expect(page.getByTestId('service-type-trigger')).toContainText('Reunião de Jovens e Menores');
 
   const songInput = page.getByTestId('song-input');
+  await expect(page.getByTestId('mark-rehearsal-button')).toHaveCount(0);
   await songInput.fill('481');
   await page.getByTestId('submit-performance').click();
   await expect(page.getByTestId('song-validation-error')).toHaveText('Use um Hino de 1 a 480.');
@@ -221,7 +222,7 @@ test('Quick Launch validates song ranges, advances the position and marks the la
   await page.getByTestId('submit-performance').click();
   await expect(page.getByTestId('position-trigger')).toContainText('Posição: 2');
 
-  await expect(page.getByTestId('mark-rehearsal-button')).toContainText('Marcar [480] para ensaio');
+  await expect(page.getByTestId('mark-rehearsal-button')).toContainText('Ensaio · 480');
   await page.getByTestId('mark-rehearsal-button').click();
   await page.getByTestId('rehearsal-save-button').click();
   await expect(page.getByTestId('rehearsal-error')).toHaveText('Informe o motivo do ensaio.');

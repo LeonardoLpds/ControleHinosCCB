@@ -233,7 +233,18 @@ export default function LaunchScreen() {
           <Text className="text-accent text-[17px] font-extrabold">OK</Text>
         </Pressable>
       </View>
-      {validationError ? <Text accessibilityRole="alert" testID="song-validation-error" className="text-danger text-[14px]">{validationError}</Text> : null}
+      {validationError ? <Text accessibilityRole="alert" testID="song-validation-error" className="text-danger text-[14px] leading-5">{validationError}</Text> : null}
+      {lastPerformance ? <Pressable
+        testID="mark-rehearsal-button"
+        accessibilityRole="button"
+        accessibilityLabel={`Marcar ${formatRehearsalBadge(lastPerformance.kind, lastPerformance.number)} para ensaio`}
+        onPress={openRehearsalSheet}
+        className="self-end min-h-11 justify-center px-1 active:opacity-60"
+      >
+        <Text className="text-textSecondary text-[15px]">
+          Ensaio · <Text className="text-text font-semibold">{formatRehearsalBadge(lastPerformance.kind, lastPerformance.number)}</Text>
+        </Text>
+      </Pressable> : null}
     </View>
 
     {draft ? <View className="w-full max-w-[460px] self-center gap-2.5 p-3 rounded-field bg-accentSoft">
@@ -242,18 +253,6 @@ export default function LaunchScreen() {
       </Text>
       <Button label="Tentar novamente" testID="retry-performance" secondary onPress={retry} />
     </View> : null}
-
-    {lastPerformance ? <Pressable
-      testID="mark-rehearsal-button"
-      accessibilityRole="button"
-      accessibilityLabel={`Marcar ${formatRehearsalBadge(lastPerformance.kind, lastPerformance.number)} para ensaio`}
-      onPress={openRehearsalSheet}
-      className="self-center min-h-[42px] justify-center px-[18px] py-[9px] rounded-pill bg-accentSoft border border-borderStrong"
-    >
-      <Text className="text-accent text-[15px] font-semibold">
-        Marcar [{formatRehearsalBadge(lastPerformance.kind, lastPerformance.number)}] para ensaio
-      </Text>
-    </Pressable> : null}
 
     {rehearsalConfirmation ? <Text accessibilityRole="alert" testID="rehearsal-confirmation" className="text-accent text-[14px] text-center">
       {rehearsalConfirmation}
@@ -307,7 +306,7 @@ export default function LaunchScreen() {
     <BottomSheet
       visible={Boolean(rehearsalTarget)}
       onClose={closeRehearsalSheet}
-      title={rehearsalTarget ? `Marcar [${formatRehearsalBadge(rehearsalTarget.kind, rehearsalTarget.number)}] para ensaio` : 'Marcar para ensaio'}
+      title={rehearsalTarget ? `Ensaio · ${formatRehearsalBadge(rehearsalTarget.kind, rehearsalTarget.number)}` : 'Marcar para ensaio'}
       testID="rehearsal-sheet"
     >
       <Field
