@@ -79,7 +79,7 @@ export const uiStyles = StyleSheet.create({
   row: { gap: 8, borderTopWidth: 1, paddingTop: 10 },
   service: { borderTopWidth: 1, paddingTop: 10, gap: 8 },
   serviceTitle: { fontWeight: '700', fontSize: 16 },
-  historyRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  historyRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56 },
   code: { fontSize: 16, letterSpacing: 1, padding: 12 },
   body: { fontSize: 15, lineHeight: 22 },
 });
