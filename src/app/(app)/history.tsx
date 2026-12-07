@@ -30,7 +30,7 @@ const serviceTypeFilters = [
 ] as const;
 
 export default function HistoryScreen() {
-  const { session, role, services, performances, members, requests, message, busy, run, saveCorrection } = useSession();
+  const { role, services, performances, message, busy, run, saveCorrection } = useSession();
   const [dateFilter, setDateFilter] = useState('');
   const [serviceType, setServiceType] = useState<ServiceType | 'all'>('all');
 
@@ -218,24 +218,6 @@ export default function HistoryScreen() {
       <Button label="Salvar" testID="history-rehearsal-save" onPress={saveRehearsal} />
       <Button label="Cancelar" secondary onPress={closeRehearsal} />
     </BottomSheet>
-
-    {role === 'admin' ? <Card title="Administração">
-      {requests.map((request) => <View key={request.id} style={uiStyles.row}>
-        <Text style={uiStyles.body}>Solicitação de {request.user_id.slice(0, 8)}</Text>
-        <Button label="Aprovar escrita" onPress={() => rpc('review_write_request', { request_id: request.id, approve: true }, 'Acesso de escrita aprovado.')} />
-        <Button label="Recusar" secondary onPress={() => rpc('review_write_request', { request_id: request.id, approve: false }, 'Solicitação recusada.')} />
-      </View>)}
-      {members.filter((member) => member.user_id !== session?.user.id).map((member) => <View key={member.user_id} style={uiStyles.row}>
-        <Text style={uiStyles.body}>{member.display_name} · {member.role}{member.identity_confirmed ? ' · identidade confirmada' : ''}</Text>
-        <Button
-          label={member.role === 'admin' ? 'Transferir admin para escrita' : member.role === 'write' ? 'Mudar para leitura' : 'Promover a admin'}
-          secondary
-          onPress={() => rpc('set_member_role', { target_user: member.user_id, new_role: member.role === 'admin' ? 'write' : member.role === 'write' ? 'read' : 'admin' }, 'Papel atualizado.')}
-        />
-        <Button label="Remover membro" secondary onPress={() => rpc('remove_member', { target_user: member.user_id }, 'Membro removido.')} />
-      </View>)}
-      {requests.length === 0 && members.length === 0 ? <Text style={uiStyles.body}>Nenhuma pendência de administração.</Text> : null}
-    </Card> : null}
   </Page>;
 }
 

@@ -11,8 +11,9 @@ test('anonymous member requests writing and safely retries an execution after co
   await page.getByTestId(`join-congregation-${congregationId}`).click();
   await expect(page.getByText('Participante · Leitura')).toBeVisible();
   await page.getByTestId('open-drawer').click();
-  await page.getByTestId('request-writing-access').click();
-  await expect(page.getByText('Solicitação enviada ao Admin.')).toBeVisible();
+  await page.getByTestId('drawer-request-access').click();
+  await page.getByTestId('access-request-option-write').click();
+  await expect(page.getByText(/Solicitação de Escrita enviada ao Admin\./)).toBeVisible();
 
   execFileSync('npx', ['--yes', 'supabase', 'db', 'query',
     `update public.memberships set role = 'write' where congregation_id = '${congregationId}'`], { stdio: 'ignore' });
