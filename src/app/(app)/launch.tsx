@@ -7,7 +7,6 @@ import type { Href } from 'expo-router';
 import { useSession } from '@/context/session-context';
 import type { RehearsalPerformance } from '@/lib/rehearsal';
 import {
-  formatIsoDate,
   formatSongCode,
   getNextPosition,
   positionLabels,
@@ -17,6 +16,7 @@ import {
   serviceTypes,
   validateSongRange,
 } from '@/lib/domain';
+import { todayIso } from '@/lib/date';
 import { canWrite } from '@/lib/rbac';
 import type { Position, ServiceType, SongKind } from '@/lib/domain';
 import { createPerformanceSubmission } from '@/lib/performance-submission';
@@ -27,13 +27,9 @@ import {
   markForRehearsal,
 } from '@/lib/rehearsal';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { ServiceDateField } from '@/components/service-date-field';
+import { DateField } from '@/components/date-field';
 import { Button, Field, Notice, Page } from '@/components/ui-kit';
 
-const today = () => {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
 const newKey = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
   const random = Math.floor(Math.random() * 16);
   return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
@@ -41,7 +37,7 @@ const newKey = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch
 
 export default function LaunchScreen() {
   const { role, message, appendSong, services, performances } = useSession();
-  const [serviceDate, setServiceDate] = useState(today());
+  const [serviceDate, setServiceDate] = useState(todayIso);
   const [serviceType, setServiceType] = useState<ServiceType>('official');
   const [position, setPosition] = useState<Position>('silence');
   const [songKind, setSongKind] = useState<SongKind>('hymn');
@@ -187,7 +183,7 @@ export default function LaunchScreen() {
       >
         <Text className="text-accent text-[15px] font-semibold">{serviceLabels[serviceType]} ✎</Text>
       </Pressable>
-      <ServiceDateField value={serviceDate} label={formatIsoDate(serviceDate)} onChange={setServiceDate} />
+      <DateField value={serviceDate} label="Data do culto" onChange={setServiceDate} testID="service-date" />
     </View>
 
     <Pressable

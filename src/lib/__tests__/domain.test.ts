@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatIsoDate,
   formatSongCode,
   getNextPosition,
   parseSong,
@@ -48,16 +47,6 @@ describe('song code formatting', () => {
     expect(formatSongCode('chorus', 3)).toBe('C3');
     expect(parseSong(formatSongCode('hymn', 480))).toEqual({ kind: 'hymn', number: 480 });
     expect(parseSong(formatSongCode('chorus', 6))).toEqual({ kind: 'chorus', number: 6 });
-  });
-});
-
-describe('date formatting', () => {
-  it('formats an ISO date as day/month/year', () => {
-    expect(formatIsoDate('2026-12-06')).toBe('06/12/2026');
-  });
-
-  it('returns the original value when it is not an ISO date', () => {
-    expect(formatIsoDate('data inválida')).toBe('data inválida');
   });
 });
 

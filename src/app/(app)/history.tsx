@@ -4,7 +4,8 @@ import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import type { Performance } from '@/context/session-context';
 import type { Position, ServiceType, SongKind } from '@/lib/domain';
-import { formatIsoDate, positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/lib/domain';
+import { positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/lib/domain';
+import { formatDateBR } from '@/lib/date';
 import {
   canEditPerformance,
   canManageService,
@@ -18,6 +19,7 @@ import {
 import { markForRehearsal } from '@/lib/rehearsal';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';
+import { DateField } from '@/components/date-field';
 import { Button, Card, Field, Notice, Page, PickerRow, uiStyles } from '@/components/ui-kit';
 
 type HistoryTarget = Pick<Performance, 'id' | 'kind' | 'number' | 'position'>;
@@ -117,14 +119,11 @@ export default function HistoryScreen() {
     {busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
 
     <Card title="Histórico de Cultos">
-      <Field
-        label="Filtrar por data (AAAA-MM-DD)"
+      <DateField
+        label="Filtrar por data"
         testID="history-date"
         value={dateFilter}
-        onChangeText={setDateFilter}
-        placeholder="Todas as datas"
-        autoCapitalize="none"
-        keyboardType="numbers-and-punctuation"
+        onChange={setDateFilter}
       />
       {dateFilter ? <Button label="Limpar data" secondary testID="history-date-clear" onPress={() => setDateFilter('')} /> : null}
       <PickerRow
@@ -138,7 +137,7 @@ export default function HistoryScreen() {
         const rows = filterPerformances(performances, { serviceId: service.id });
         return <View key={service.id} testID={`history-service-${service.id}`} style={uiStyles.service} className="border-t border-border">
           <Text style={uiStyles.serviceTitle} className="text-accent">
-            {formatIsoDate(service.service_date)} · {serviceLabels[service.service_type]}
+            {formatDateBR(service.service_date)} · {serviceLabels[service.service_type]}
           </Text>
 
           {rows.map((item) => <View key={item.id} style={uiStyles.historyRow}>
