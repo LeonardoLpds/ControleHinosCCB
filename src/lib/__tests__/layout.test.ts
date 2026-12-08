@@ -24,7 +24,7 @@ describe('responsive scale', () => {
     expect(pageGutters).toEqual({ compact: 16, medium: 24, expanded: 32 });
   });
 
-  it('caps page, form and quick entry at 720/480/520', () => {
-    expect(contentWidths).toEqual({ page: 720, form: 480, quickEntry: 520 });
+  it('caps page, form, quick entry and home at 720/480/520/400', () => {
+    expect(contentWidths).toEqual({ page: 720, form: 480, quickEntry: 520, home: 400 });
   });
 });

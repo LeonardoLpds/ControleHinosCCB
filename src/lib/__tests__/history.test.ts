@@ -8,7 +8,8 @@ import {
   filterServices,
   formatPerformanceCode,
   formatPerformanceLabel,
-  formatPerformanceRow,
+  formatPerformancePosition,
+  formatPerformanceTitle,
   formatServiceHeading,
   groupHistory,
 } from '../history';
@@ -123,14 +124,17 @@ describe('formatPerformanceCode', () => {
   });
 });
 
-describe('formatPerformanceLabel and formatPerformanceRow', () => {
+describe('formatPerformanceLabel, formatPerformanceTitle and formatPerformancePosition', () => {
   it('adds the liturgical position label', () => {
     expect(formatPerformanceLabel(performance({ kind: 'hymn', number: 123, position: 'hymn_2' }))).toBe('123 · Hino 2');
     expect(formatPerformanceLabel(performance({ kind: 'chorus', number: 3, position: 'closing' }))).toBe('C3 · Encerramento');
   });
 
-  it('prefixes the row with the performance ordinal', () => {
-    expect(formatPerformanceRow(performance({ ordinal: 2, kind: 'hymn', number: 434, position: 'hymn_1' }))).toBe('2. 434 · Hino 1');
+  it('builds the two row lines: song title and short position', () => {
+    expect(formatPerformanceTitle(performance({ kind: 'hymn', number: 434 }))).toBe('Hino 434');
+    expect(formatPerformanceTitle(performance({ kind: 'chorus', number: 3 }))).toBe('Coro 3');
+    expect(formatPerformancePosition(performance({ position: 'hymn_1' }))).toBe('Posição 1');
+    expect(formatPerformancePosition(performance({ position: 'closing' }))).toBe('Posição E');
   });
 });
 

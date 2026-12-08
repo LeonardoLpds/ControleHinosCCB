@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/components/ui/typography';
 import type { TextInputInstance } from 'react-native';
 import { Redirect } from 'expo-router';
@@ -16,7 +16,7 @@ import {
   serviceTypes,
   validateSongRange,
 } from '@/lib/domain';
-import { todayIso } from '@/lib/date';
+import { formatDateBR, todayIso } from '@/lib/date';
 import { canWrite } from '@/lib/rbac';
 import type { Position, ServiceType, SongKind } from '@/lib/domain';
 import { createPerformanceSubmission } from '@/lib/performance-submission';
@@ -28,7 +28,7 @@ import {
 } from '@/lib/rehearsal';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
-import { Button, Notice, Page, TextField } from '@/components/kit';
+import { Button, Chip, Notice, Page, TextField } from '@/components/kit';
 
 const newKey = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
   const random = Math.floor(Math.random() * 16);
@@ -173,7 +173,7 @@ export default function LaunchScreen() {
   return <Page width="quickEntry">
     {message ? <Notice>{message}</Notice> : null}
 
-    <View style={styles.contextRow}>
+    <View className="flex-row flex-wrap items-center gap-2.5">
       <Pressable
         testID="service-type-trigger"
         accessibilityRole="button"
@@ -181,7 +181,7 @@ export default function LaunchScreen() {
         onPress={() => setServiceSheetOpen(true)}
         className="min-h-11 justify-center py-1 active:opacity-60"
       >
-        <Text className="text-accent text-[15px] font-semibold">{serviceLabels[serviceType]} ✎</Text>
+        <Text className="text-accent text-[15px] font-semibold">{serviceLabels[serviceType]} ⌄</Text>
       </Pressable>
       <DateField value={serviceDate} label="Data do culto" onChange={setServiceDate} testID="service-date" />
       <Pressable
@@ -191,11 +191,11 @@ export default function LaunchScreen() {
         onPress={() => setPositionSheetOpen(true)}
         className="min-h-11 justify-center py-1 active:opacity-60"
       >
-        <Text className="text-accent text-[15px] font-semibold">Posição: {positionShortLabels[position]} ▾</Text>
+        <Text className="text-accent text-[15px] font-semibold">Posição {positionShortLabels[position]} ⌄</Text>
       </Pressable>
     </View>
 
-    <View style={styles.entryBlock}>
+    <View className="w-full max-w-[460px] self-center gap-2 mt-3">
       <View className="h-16 flex-row items-stretch overflow-hidden rounded-field border border-borderStrong bg-surface">
         <Pressable
           testID="song-kind-trigger"
@@ -219,7 +219,6 @@ export default function LaunchScreen() {
           editable={!draft}
           placeholder={songKind === 'hymn' ? '000' : '0'}
           placeholderTextColorClassName="text-textTertiary"
-          style={styles.songInput}
           className="flex-1 min-w-0 bg-transparent text-text text-[26px] font-bold text-center px-2 py-2"
         />
         <Pressable
@@ -249,7 +248,7 @@ export default function LaunchScreen() {
 
     {draft ? <View className="w-full max-w-[460px] self-center gap-2.5 p-3 rounded-field bg-accentSoft">
       <Text className="text-text text-[14px] leading-5">
-        Rascunho pendente: {draft.value} · {serviceLabels[draft.serviceType]} em {draft.serviceDate} · {positionLabels[draft.position]}
+        Rascunho pendente: {draft.value} · {serviceLabels[draft.serviceType]} em {formatDateBR(draft.serviceDate)} · {positionLabels[draft.position]}
       </Text>
       <Button label="Tentar novamente" testID="retry-performance" variant="secondary" onPress={retry} />
     </View> : null}
@@ -259,48 +258,46 @@ export default function LaunchScreen() {
     </Text> : null}
 
     <BottomSheet visible={serviceSheetOpen} onClose={() => setServiceSheetOpen(false)} title="Tipo de culto" testID="service-type-sheet">
-      {serviceTypes.map((value) => (
-        <Pressable
-          key={value}
-          testID={`service-type-${value}`}
-          accessibilityRole="button"
-          onPress={() => selectServiceType(value)}
-          className={`min-h-[48px] justify-center px-[14px] py-2.5 rounded-field border ${serviceType === value ? 'bg-accent border-accent' : 'bg-surfaceMuted border-border'}`}
-        >
-          <Text className={`text-[16px] font-semibold ${serviceType === value ? 'text-onAccent' : 'text-accent'}`}>{serviceLabels[value]}</Text>
-        </Pressable>
-      ))}
+      <View className="flex-row flex-wrap gap-2">
+        {serviceTypes.map((value) => (
+          <Chip
+            key={value}
+            label={serviceLabels[value]}
+            testID={`service-type-${value}`}
+            selected={serviceType === value}
+            onPress={() => selectServiceType(value)}
+          />
+        ))}
+      </View>
     </BottomSheet>
 
     <BottomSheet visible={positionSheetOpen} onClose={() => setPositionSheetOpen(false)} title="Posição litúrgica" testID="position-sheet">
-      <View style={styles.positionGrid}>
+      <View className="flex-row flex-wrap justify-center gap-2">
         {positions.map((value) => (
-          <Pressable
+          <Chip
             key={value}
-            testID={`position-${value}`}
-            accessibilityRole="button"
+            label={positionShortLabels[value]}
             accessibilityLabel={positionLabels[value]}
+            testID={`position-${value}`}
+            selected={position === value}
             onPress={() => selectPosition(value)}
-            className={`min-w-[56px] min-h-[48px] justify-center items-center px-3 rounded-field border ${position === value ? 'bg-accent border-accent' : 'bg-surfaceMuted border-border'}`}
-          >
-            <Text className={`text-[16px] font-bold ${position === value ? 'text-onAccent' : 'text-accent'}`}>{positionShortLabels[value]}</Text>
-          </Pressable>
+          />
         ))}
       </View>
     </BottomSheet>
 
     <BottomSheet visible={kindSheetOpen} onClose={() => setKindSheetOpen(false)} title="Hino ou Coro" testID="song-kind-sheet">
-      {(['hymn', 'chorus'] as const).map((value) => (
-        <Pressable
-          key={value}
-          testID={`song-kind-${value}`}
-          accessibilityRole="button"
-          onPress={() => selectSongKind(value)}
-          className={`min-h-[48px] justify-center px-[14px] py-2.5 rounded-field border ${songKind === value ? 'bg-accent border-accent' : 'bg-surfaceMuted border-border'}`}
-        >
-          <Text className={`text-[16px] font-semibold ${songKind === value ? 'text-onAccent' : 'text-accent'}`}>{value === 'hymn' ? 'Hino' : 'Coro'}</Text>
-        </Pressable>
-      ))}
+      <View className="flex-row flex-wrap gap-2">
+        {([['hymn', 'Hino'], ['chorus', 'Coro']] as const).map(([value, label]) => (
+          <Chip
+            key={value}
+            label={label}
+            testID={`song-kind-${value}`}
+            selected={songKind === value}
+            onPress={() => selectSongKind(value)}
+          />
+        ))}
+      </View>
     </BottomSheet>
 
     <BottomSheet
@@ -326,10 +323,3 @@ export default function LaunchScreen() {
     </BottomSheet>
   </Page>;
 }
-
-const styles = StyleSheet.create({
-  contextRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
-  entryBlock: { width: '100%', maxWidth: 460, alignSelf: 'center', gap: 8, marginTop: 12 },
-  songInput: { minWidth: 0 },
-  positionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-});

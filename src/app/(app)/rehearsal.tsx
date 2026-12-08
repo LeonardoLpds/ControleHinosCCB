@@ -172,18 +172,15 @@ export default function RehearsalScreen() {
 
     <BottomSheet visible={addOpen} onClose={closeAddSheet} title="Adicionar para ensaio" testID="rehearsal-add-sheet">
       <View className="flex-row flex-wrap gap-2">
-        <Chip
-          label="Hino"
-          testID="rehearsal-add-kind-hymn"
-          selected={addKind === 'hymn'}
-          onPress={() => { setAddKind('hymn'); setAddNumber(''); setAddError(''); }}
-        />
-        <Chip
-          label="Coro"
-          testID="rehearsal-add-kind-chorus"
-          selected={addKind === 'chorus'}
-          onPress={() => { setAddKind('chorus'); setAddNumber(''); setAddError(''); }}
-        />
+        {([['hymn', 'Hino'], ['chorus', 'Coro']] as const).map(([value, label]) => (
+          <Chip
+            key={value}
+            label={label}
+            testID={`rehearsal-add-kind-${value}`}
+            selected={addKind === value}
+            onPress={() => { setAddKind(value); setAddNumber(''); setAddError(''); }}
+          />
+        ))}
       </View>
       <TextField
         label={addKind === 'hymn' ? 'Hino (1 a 480)' : 'Coro (1 a 6)'}

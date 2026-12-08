@@ -3,8 +3,9 @@ import type { ChangeEvent } from 'react';
 import { DayPicker } from '@daypicker/react';
 import type { ClassNames } from '@daypicker/react';
 import { ptBR } from '@daypicker/react/locale/pt-BR';
-import { dateToIso, formatDateBR, isoToDate } from '@/lib/date';
+import { dateToIso, isoToDate } from '@/lib/date';
 import styles from './date-field.module.css';
+import { dateFieldAccessibleName, dateFieldDisplay } from './date-field.types';
 import type { DateFieldProps } from './date-field.types';
 
 export type { DateFieldProps } from './date-field.types';
@@ -50,8 +51,8 @@ export function DateField({ value, onChange, label, min, max, testID }: DateFiel
     return () => query.removeEventListener('change', update);
   }, []);
 
-  const display = value ? formatDateBR(value) : label ?? 'dd/MM/yyyy';
-  const accessibleName = label ?? (value ? `Data: ${formatDateBR(value)}` : 'Selecionar data');
+  const display = dateFieldDisplay(value, label);
+  const accessibleName = dateFieldAccessibleName(value, label);
 
   if (usesDevicePicker) {
     return (

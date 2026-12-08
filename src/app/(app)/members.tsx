@@ -5,7 +5,7 @@ import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import { isLastAdmin } from '@/lib/access-requests';
 import { isAdmin, roleLabels } from '@/lib/rbac';
-import { supabase } from '@/lib/supabase';
+import { runRpc } from '@/lib/rpc';
 import { Button, Card, Chip, Notice, Page } from '@/components/kit';
 
 const memberRoleOptions = [
@@ -22,11 +22,6 @@ export default function MembersScreen() {
   const currentUserId = session?.user.id ?? '';
   const lastAdmin = isLastAdmin(members, currentUserId);
 
-  function rpc(name: string, args: Record<string, unknown>, success: string) {
-    if (!supabase) return;
-    void run(() => supabase!.rpc(name, args), success);
-  }
-
   return <Page>
     {message ? <Notice>{message}</Notice> : null}
     {busy ? <Text className="text-[15px] leading-[22px] text-text">Processando…</Text> : null}
@@ -41,13 +36,13 @@ export default function MembersScreen() {
         <Button
           label={`Aprovar ${roleLabels[request.requested_role]}`}
           testID={`access-approve-${request.id}`}
-          onPress={() => rpc('review_write_request', { request_id: request.id, approve: true }, 'Solicitação aprovada.')}
+          onPress={() => runRpc(run, 'review_write_request', { request_id: request.id, approve: true }, 'Solicitação aprovada.')}
         />
         <Button
           label="Recusar"
           variant="secondary"
           testID={`access-refuse-${request.id}`}
-          onPress={() => rpc('review_write_request', { request_id: request.id, approve: false }, 'Solicitação recusada.')}
+          onPress={() => runRpc(run, 'review_write_request', { request_id: request.id, approve: false }, 'Solicitação recusada.')}
         />
       </View>)}
     </Card>
@@ -64,14 +59,14 @@ export default function MembersScreen() {
               label={label}
               testID={`member-role-${member.user_id}-${value}`}
               selected={member.role === value}
-              onPress={() => rpc('set_member_role', { target_user: member.user_id, new_role: value }, 'Papel atualizado.')}
+              onPress={() => runRpc(run, 'set_member_role', { target_user: member.user_id, new_role: value }, 'Papel atualizado.')}
             />)}
           </View>
           <Button
             label="Remover membro"
             variant="secondary"
             testID={`member-remove-${member.user_id}`}
-            onPress={() => rpc('remove_member', { target_user: member.user_id }, 'Membro removido.')}
+            onPress={() => runRpc(run, 'remove_member', { target_user: member.user_id }, 'Membro removido.')}
           />
         </>}
       </View>)}

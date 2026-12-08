@@ -4,7 +4,7 @@
 /*
  * Quiet ledger design tokens. Every color below is the single source of truth:
  * components consume them through Tailwind classes (`bg-surface`, `text-text`,
- * ...) or the `useTheme`/`useCSSVariable` hooks, never through raw hex.
+ * ...) or the `useCSSVariable` hook, never through raw hex.
  */
 @theme {
   --font-sans: Inter;

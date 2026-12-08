@@ -23,11 +23,12 @@ export const pageGutters: Record<Breakpoint, number> = {
   expanded: 32,
 };
 
-/** Maximum content column widths: pages and lists, forms, quick entry. */
+/** Maximum content column widths: pages and lists, forms, quick entry, home. */
 export const contentWidths = {
   page: 720,
   form: 480,
   quickEntry: 520,
+  home: 400,
 } as const;
 
 export type ContentWidth = keyof typeof contentWidths;

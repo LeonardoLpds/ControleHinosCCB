@@ -1,4 +1,4 @@
-import { formatSongCode, positionLabels, serviceLabels } from './domain';
+import { formatSongCode, positionLabels, positionShortLabels, serviceLabels } from './domain';
 import type { Position, ServiceType, SongKind } from './domain';
 import { formatDateBR } from './date';
 import { canWrite, isAdmin } from './rbac';
@@ -108,11 +108,18 @@ export function formatPerformanceLabel(
   return `${formatPerformanceCode(performance)} · ${positionLabels[performance.position]}`;
 }
 
-/** `2. 123 · Hino 2`. */
-export function formatPerformanceRow(
-  performance: Pick<HistoryPerformance, 'kind' | 'number' | 'position' | 'ordinal'>,
+/** `Hino 123` / `Coro 3`: the first line of a history row, in tabular figures. */
+export function formatPerformanceTitle(
+  performance: Pick<HistoryPerformance, 'kind' | 'number'>,
 ): string {
-  return `${performance.ordinal}. ${formatPerformanceLabel(performance)}`;
+  return `${performance.kind === 'hymn' ? 'Hino' : 'Coro'} ${performance.number}`;
+}
+
+/** `Posição S`: the second line of a history row. */
+export function formatPerformancePosition(
+  performance: Pick<HistoryPerformance, 'position'>,
+): string {
+  return `Posição ${positionShortLabels[performance.position]}`;
 }
 
 function hasWriteAccess(role: Role | null | undefined): boolean {

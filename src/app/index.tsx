@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, View } from 'react-native';
 import { Text } from '@/components/ui/typography';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -10,9 +8,8 @@ import { useSession } from '@/context/session-context';
 import { initialRoute } from '@/lib/rbac';
 import { extractInviteCode } from '@/lib/invites';
 import { supabase } from '@/lib/supabase';
-import { Button, ListRow, Notice, TextField } from '@/components/kit';
-import { useBreakpoints } from '@/hooks/use-breakpoints';
-import { pageGutters } from '@/lib/layout';
+import { Button, ListRow, Notice, Page, TextField } from '@/components/kit';
+import { HomeTitle } from '@/components/home-title';
 import { RedeemInviteModal } from '@/components/redeem-invite-modal';
 import { SignInModal } from '@/components/account-modals';
 
@@ -20,43 +17,6 @@ type CongregationSuggestion = { id: string; name: string; city: string | null; s
 type Panel = 'account' | null;
 
 const SEARCH_DEBOUNCE_MS = 200;
-const HOME_CONTENT_WIDTH = 400;
-
-/**
- * Home shell: a vertically centered column capped at 400, with the responsive
- * gutters from the shared breakpoint scale. It is not `Page` because the home
- * column centers instead of growing from the top.
- */
-function HomeFrame({ children }: { children: ReactNode }) {
-  const insets = useSafeAreaInsets();
-  const { breakpoint } = useBreakpoints();
-  const gutter = pageGutters[breakpoint];
-
-  return (
-    <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        className="flex-1 bg-bg"
-        contentContainerClassName="flex-grow bg-bg"
-        contentContainerStyle={{
-          paddingTop: gutter + insets.top,
-          paddingBottom: gutter + insets.bottom,
-          paddingHorizontal: gutter,
-        }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View className="flex-grow justify-center">
-          <View className="w-full self-center gap-3" style={{ maxWidth: HOME_CONTENT_WIDTH }}>
-            {children}
-          </View>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
-}
-
-function HomeTitle() {
-  return <Text accessibilityRole="header" className="text-[28px] font-semibold text-text">Controle de Hinos</Text>;
-}
 
 export default function InicialScreen() {
   const {
@@ -121,17 +81,17 @@ export default function InicialScreen() {
   }, [inviteFromUrl]);
 
   if (!configured) {
-    return <HomeFrame>
+    return <Page width="home" center edges={['top', 'bottom']}>
       <HomeTitle />
       <Text className="text-[15px] leading-[22px] text-text">
         Configure um projeto Supabase e as variáveis EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (ou a chave anon legada EXPO_PUBLIC_SUPABASE_ANON_KEY) para iniciar. As chaves publishable e anon são públicas e apropriadas para o cliente com RLS; nunca use service_role.
       </Text>
       <Text className="text-[14px] text-textSecondary">Consulte docs/PILOT.md para migrations e validação local.</Text>
-    </HomeFrame>;
+    </Page>;
   }
 
   if (!ready) {
-    return <HomeFrame><HomeTitle /><ActivityIndicator colorClassName="text-accent" /></HomeFrame>;
+    return <Page width="home" center edges={['top', 'bottom']}><HomeTitle /><ActivityIndicator colorClassName="text-accent" /></Page>;
   }
 
   if (session && membership) return <Redirect href={initialRoute(role) as Href} />;
@@ -179,7 +139,7 @@ export default function InicialScreen() {
     }
   }
 
-  return <HomeFrame>
+  return <Page width="home" center edges={['top', 'bottom']}>
     <HomeTitle />
     {message ? <Notice>{message}</Notice> : null}
     <TextField
@@ -232,5 +192,5 @@ export default function InicialScreen() {
       initialName={name}
       onClose={() => setInviteOpen(false)}
     /> : null}
-  </HomeFrame>;
+  </Page>;
 }

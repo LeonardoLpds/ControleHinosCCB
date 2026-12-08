@@ -14,12 +14,14 @@ import {
   canRemovePerformance,
   formatPerformanceCode,
   formatPerformanceLabel,
-  formatPerformanceRow,
+  formatPerformancePosition,
+  formatPerformanceTitle,
   formatServiceHeading,
   groupHistory,
 } from '@/lib/history';
 import { markForRehearsal } from '@/lib/rehearsal';
 import { canWrite } from '@/lib/rbac';
+import { runRpc } from '@/lib/rpc';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
@@ -49,6 +51,7 @@ export default function HistoryScreen() {
 
   const [actionTarget, setActionTarget] = useState<HistoryTarget | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [serviceToRemove, setServiceToRemove] = useState<string | null>(null);
 
   const canEdit = canEditPerformance(role);
   const canRemove = canRemovePerformance(role);
@@ -62,13 +65,10 @@ export default function HistoryScreen() {
     setServiceType('all');
   }
 
-  function rpc(name: string, args: Record<string, unknown>, success: string) {
-    if (!supabase) return;
-    void run(() => supabase!.rpc(name, args), success);
-  }
-
-  function removeService(serviceId: string) {
-    if (!supabase) return;
+  function removeService() {
+    if (!serviceToRemove || !supabase) return;
+    const serviceId = serviceToRemove;
+    setServiceToRemove(null);
     void run(() => supabase!.from('services').delete().eq('id', serviceId), 'Culto removido.');
   }
 
@@ -86,7 +86,7 @@ export default function HistoryScreen() {
     if (!actionTarget) return;
     const target = actionTarget;
     closeActions();
-    rpc('remove_performance', { target_id: target.id }, 'Execução removida.');
+    runRpc(run, 'remove_performance', { target_id: target.id }, 'Execução removida.');
   }
 
   function openEdit(item: HistoryTarget) {
@@ -176,8 +176,11 @@ export default function HistoryScreen() {
         </Text>
       </View>
 
-      {rows.map((item) => <View key={item.id} className="min-h-14 flex-row items-center gap-2">
-        <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] leading-[22px] text-text">{formatPerformanceRow(item)}</Text>
+      {rows.map((item) => <View key={item.id} testID={`history-performance-${item.id}`} className="min-h-14 flex-row items-center gap-2">
+        <View className="min-w-0 flex-1 gap-0.5">
+          <Text numberOfLines={1} className="text-[15px] font-semibold leading-5 text-text tabular-nums">{formatPerformanceTitle(item)}</Text>
+          <Text numberOfLines={1} className="text-[13px] leading-4 text-textSecondary">{formatPerformancePosition(item)}</Text>
+        </View>
         <View className="shrink-0 flex-row items-center">
           {canEdit ? <IconButton
             icon={{ ios: 'pencil', android: 'edit', web: 'edit' }}
@@ -206,7 +209,7 @@ export default function HistoryScreen() {
         label="Remover Culto"
         variant="secondary"
         testID={`history-service-remove-${service.id}`}
-        onPress={() => removeService(service.id)}
+        onPress={() => setServiceToRemove(service.id)}
       /> : null}
     </View>)}
 
@@ -293,6 +296,19 @@ export default function HistoryScreen() {
         />
         <Button label="Cancelar" variant="secondary" onPress={closeActions} />
       </>}
+    </BottomSheet>
+
+    <BottomSheet
+      visible={serviceToRemove !== null}
+      onClose={() => setServiceToRemove(null)}
+      title="Remover Culto"
+      testID="history-service-remove-sheet"
+    >
+      <Text className="text-[15px] leading-[22px] text-text">
+        Todas as Execuções deste Culto também serão removidas. Esta ação não pode ser desfeita.
+      </Text>
+      <Button label="Remover" variant="danger" testID="history-service-confirm-remove" onPress={removeService} />
+      <Button label="Cancelar" variant="secondary" onPress={() => setServiceToRemove(null)} />
     </BottomSheet>
   </Page>;
 }

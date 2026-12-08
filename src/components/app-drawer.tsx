@@ -60,10 +60,10 @@ export function AppDrawer() {
         drawerPosition: 'left',
         drawerType: isExpanded ? 'permanent' : 'front',
         drawerStyle: {
-          // Compact uses 86% of the screen capped at 320; expanded keeps a
-          // readable sidebar. Before hydration the width is unknown, so use a
-          // neutral fallback that both layouts tolerate.
-          width: width > 0 ? Math.min(width * 0.86, 320) : 300,
+          // Expanded keeps the spec's persistent 240 sidebar. Below it, the
+          // overlay uses 86% of the screen capped at 320; before hydration the
+          // width is unknown, so use a neutral fallback both layouts tolerate.
+          width: isExpanded ? 240 : width > 0 ? Math.min(width * 0.86, 320) : 300,
           backgroundColor: drawerBackground,
         },
         overlayColor,

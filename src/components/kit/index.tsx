@@ -51,20 +51,22 @@ export type PageEdge = 'top' | 'bottom';
 
 export type PageProps = {
   children: ReactNode;
-  /** Content column: pages and lists (720), forms (480) or quick entry (520). */
+  /** Content column: pages and lists (720), forms (480), quick entry (520) or home (400). */
   width?: ContentWidth;
   /**
    * Safe-area edges owned by this page. Screens under the drawer header only
    * pass `bottom`; the header already owns the top edge.
    */
   edges?: readonly PageEdge[];
+  /** Centers the content vertically instead of growing it from the top. */
+  center?: boolean;
 };
 
 /**
  * Responsive page shell: token background, breakpoint gutters (16/24/32), a
  * capped content column and keyboard avoidance. Every screen starts here.
  */
-export function Page({ children, width = 'page', edges = ['bottom'] }: PageProps) {
+export function Page({ children, width = 'page', edges = ['bottom'], center = false }: PageProps) {
   const insets = useSafeAreaInsets();
   const { breakpoint } = useBreakpoints();
   const gutter = pageGutters[breakpoint];
@@ -79,7 +81,11 @@ export function Page({ children, width = 'page', edges = ['bottom'] }: PageProps
         contentContainerStyle={{ paddingTop, paddingBottom, paddingHorizontal: gutter }}
         keyboardShouldPersistTaps="handled"
       >
-        <View testID="page-content" style={{ width: '100%', maxWidth: contentWidths[width], alignSelf: 'center' }} className="gap-3">
+        <View
+          testID="page-content"
+          style={{ width: '100%', maxWidth: contentWidths[width], alignSelf: 'center' }}
+          className={cx('gap-3', center && 'flex-grow justify-center')}
+        >
           {children}
         </View>
       </ScrollView>
@@ -100,7 +106,6 @@ export type ButtonProps = {
   disabled?: boolean;
   testID?: string;
   accessibilityLabel?: string;
-  accessibilityHint?: string;
   className?: string;
 };
 
@@ -118,7 +123,6 @@ export function Button({
   disabled = false,
   testID,
   accessibilityLabel,
-  accessibilityHint,
   className,
 }: ButtonProps) {
   const focus = useFocusOutline();
@@ -129,7 +133,6 @@ export function Button({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -159,7 +162,6 @@ export type IconButtonProps = {
   accessibilityLabel: string;
   onPress: () => void;
   fallback?: ReactNode;
-  variant?: 'plain' | 'soft';
   disabled?: boolean;
   testID?: string;
 };
@@ -169,12 +171,10 @@ export function IconButton({
   accessibilityLabel,
   onPress,
   fallback,
-  variant = 'plain',
   disabled = false,
   testID,
 }: IconButtonProps) {
   const focus = useFocusOutline();
-  const accent = useCSSVariable('--color-accent') as string | undefined;
   const text = useCSSVariable('--color-text') as string | undefined;
 
   return (
@@ -190,14 +190,14 @@ export function IconButton({
       style={focus.outline}
       className={cx(
         'h-11 w-11 items-center justify-center rounded-control',
-        variant === 'soft' ? 'bg-accentSoft active:bg-surfaceMuted' : 'bg-transparent active:bg-surfaceMuted',
+        'bg-transparent active:bg-surfaceMuted',
         disabled && 'opacity-50',
       )}
     >
       <SymbolView
         name={icon}
         size={22}
-        tintColor={variant === 'soft' ? accent : text}
+        tintColor={text}
         fallback={fallback}
         accessible={false}
         accessibilityElementsHidden
@@ -277,12 +277,11 @@ export type CardProps = {
   children: ReactNode;
   title?: string;
   testID?: string;
-  className?: string;
 };
 
-export function Card({ children, title, testID, className }: CardProps) {
+export function Card({ children, title, testID }: CardProps) {
   return (
-    <View testID={testID} className={cx('gap-3 rounded-card border border-border bg-surface p-4', className)}>
+    <View testID={testID} className="gap-3 rounded-card border border-border bg-surface p-4">
       {title ? <Text accessibilityRole="header" className="text-[17px] font-semibold text-text">{title}</Text> : null}
       {children}
     </View>
@@ -406,16 +405,15 @@ export type NoticeProps = {
   children: ReactNode;
   variant?: 'info' | 'danger';
   testID?: string;
-  className?: string;
 };
 
-export function Notice({ children, variant = 'info', testID, className }: NoticeProps) {
+export function Notice({ children, variant = 'info', testID }: NoticeProps) {
   return (
     <View
       testID={testID}
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      className={cx('rounded-field p-3', variant === 'danger' ? 'bg-dangerSoft' : 'bg-accentSoft', className)}
+      className={cx('rounded-field p-3', variant === 'danger' ? 'bg-dangerSoft' : 'bg-accentSoft')}
     >
       <Text className={cx('text-[14px] leading-5', variant === 'danger' ? 'text-danger' : 'text-text')}>{children}</Text>
     </View>

@@ -5,7 +5,8 @@ import { useCSSVariable } from 'uniwind';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/kit';
 import { Text } from '@/components/ui/typography';
-import { dateToIso, formatDateBR, isoToDate } from '@/lib/date';
+import { dateToIso, isoToDate } from '@/lib/date';
+import { dateFieldAccessibleName, dateFieldDisplay } from './date-field.types';
 import type { DateFieldProps } from './date-field.types';
 
 export type { DateFieldProps } from './date-field.types';
@@ -24,8 +25,8 @@ export function DateField({ value, onChange, label, min, max, testID }: DateFiel
   const [draft, setDraft] = useState<Date>(() => isoToDate(value) ?? new Date());
   const accentColor = useCSSVariable('--color-accent') as string | undefined;
 
-  const display = value ? formatDateBR(value) : label ?? 'dd/MM/yyyy';
-  const accessibleName = label ?? (value ? `Data: ${formatDateBR(value)}` : 'Selecionar data');
+  const display = dateFieldDisplay(value, label);
+  const accessibleName = dateFieldAccessibleName(value, label);
   const minimumDate = pickerBound(min, 'start');
   const maximumDate = pickerBound(max, 'end');
 
