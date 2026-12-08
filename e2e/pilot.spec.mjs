@@ -198,37 +198,35 @@ test('Quick Launch validates song ranges, advances the position and marks the la
   const songInput = page.getByTestId('song-input');
   await expect(page.getByTestId('mark-rehearsal-button')).toHaveCount(0);
   await songInput.fill('481');
-  await page.getByTestId('submit-performance').click();
-  await expect(page.getByTestId('song-validation-error')).toHaveText('Use um Hino de 1 a 480.');
+  await expect(page.getByTestId('submit-performance')).toBeDisabled();
+  await expect(page.getByTestId('song-validation-error')).toHaveCount(0);
   await expect(songInput).toHaveValue('481');
   await expect(songInput).toBeFocused();
 
-  await page.getByTestId('song-kind-trigger').click();
   await page.getByTestId('song-kind-chorus').click();
   await songInput.fill('7');
-  await page.getByTestId('submit-performance').click();
-  await expect(page.getByTestId('song-validation-error')).toHaveText('Use um Coro de 1 a 6.');
+  await expect(page.getByTestId('submit-performance')).toBeDisabled();
+  await expect(page.getByTestId('song-validation-error')).toHaveCount(0);
 
   await songInput.fill('3');
+  await expect(page.getByTestId('submit-performance')).toBeEnabled();
   await page.getByTestId('submit-performance').click();
-  await expect(page.getByText('Execução registrada.').first()).toBeVisible();
   await expect(songInput).toHaveValue('');
   await expect(songInput).toBeFocused();
-  await expect(page.getByTestId('position-trigger')).toContainText('Posição 1');
+  await expect(page.getByTestId('position-trigger')).toContainText('Hino 1');
 
-  await page.getByTestId('song-kind-trigger').click();
   await page.getByTestId('song-kind-hymn').click();
   await songInput.fill('480');
   await page.getByTestId('submit-performance').click();
-  await expect(page.getByTestId('position-trigger')).toContainText('Posição 2');
+  await expect(page.getByTestId('position-trigger')).toContainText('Hino 2');
 
-  await expect(page.getByTestId('mark-rehearsal-button')).toContainText('Ensaio · 480');
+  await expect(page.getByTestId('mark-rehearsal-button')).toContainText('MARCAR PARA ENSAIAR');
   await page.getByTestId('mark-rehearsal-button').click();
   await page.getByTestId('rehearsal-save-button').click();
   await expect(page.getByTestId('rehearsal-error')).toHaveText('Informe o motivo do ensaio.');
   await page.getByTestId('rehearsal-reason-input').fill('Ritmo lento na segunda estrofe');
   await page.getByTestId('rehearsal-save-button').click();
-  await expect(page.getByTestId('rehearsal-confirmation')).toHaveText('Marcado para ensaio: 480.');
+  await expect(page.getByTestId('rehearsal-sheet')).toBeHidden();
 });
 
 test('Ensaio Mensal lets writers complete and reopen items and hides controls from readers', async ({ page, browser }) => {
@@ -479,7 +477,6 @@ test('Verified sign-in on another device recovers the membership by e-mail', asy
 
   const mail = await mailTo(fresh.request, email);
   await fresh.goto(confirmationLink(mail));
-  await expect(fresh.getByText('Conta recuperada. Seu histórico voltou.').first()).toBeVisible();
   await expect(fresh).toHaveURL(/\/launch$/);
   await expect(fresh.getByText('Admin Original · Admin')).toBeVisible();
   await context.close();
@@ -505,7 +502,7 @@ test('Access requests are approved in Members, the last admin cannot leave, and 
 
   await page.reload();
   await openDrawerItem(page, 'drawer-leave');
-  await expect(page.getByText('Você é o último admin desta Comum Congregação. Promova outro membro a admin antes de sair.').first()).toBeVisible();
+  await expect(page).toHaveURL(/\/launch$/);
 
   await page.reload();
   await openDrawerItem(page, 'drawer-members');
@@ -543,21 +540,31 @@ test('A lost response keeps the draft and retries the original context without d
   await page.getByTestId('position-hymn_1').click();
   await page.getByTestId('song-input').fill('12');
   await page.getByTestId('submit-performance').click();
-  await expect(page.getByText(/Falha ao salvar\. O rascunho foi mantido:/)).toBeVisible();
   await expect(page.getByText('Rascunho pendente: 12 · Culto Oficial em 04/12/2026 · Hino 1')).toBeVisible();
+  // The server saved the row before the response was lost; wait for realtime
+  // so the retry deterministically takes the replace-in-place path.
+  await expect(page.getByTestId('neste-culto-last')).toContainText('12');
 
   // Change the screen context: the retry must still send the original draft.
+  const updates = [];
+  await page.route('**/rest/v1/rpc/update_performance', async (route) => {
+    updates.push(route.request().postDataJSON());
+    await route.continue();
+  });
   await pickDate(page, 'service-date', '2026-12-11');
   await page.getByTestId('service-type-trigger').click();
   await page.getByTestId('service-type-youth').click();
   await page.getByTestId('position-trigger').click();
   await page.getByTestId('position-closing').click();
   await page.getByTestId('retry-performance').click();
-  await expect(page.getByText('Execução registrada.').first()).toBeVisible();
+  await expect(page.getByTestId('song-input')).toHaveValue('');
+  await expect(page.getByText(/Rascunho pendente/)).toHaveCount(0);
 
   expect(requests).toEqual([
     { target_date: '2026-12-04', target_type: 'official', song_kind: 'hymn', song_number: 12, liturgical_position: 'hymn_1', submission_id: expect.any(String) },
-    { target_date: '2026-12-04', target_type: 'official', song_kind: 'hymn', song_number: 12, liturgical_position: 'hymn_1', submission_id: requests[0].submission_id },
+  ]);
+  expect(updates).toEqual([
+    { target_id: expect.any(String), song_kind: 'hymn', song_number: 12, liturgical_position: 'hymn_1' },
   ]);
 
   await openDrawerItem(page, 'drawer-history');
@@ -640,7 +647,7 @@ test('Two writable sessions append concurrently with unique ordered performances
   }
   await Promise.all([first.getByTestId('submit-performance').click(), second.getByTestId('submit-performance').click()]);
   for (const page of [first, second]) {
-    await expect(page.getByText('Execução registrada.').first()).toBeVisible();
+    await expect(page.getByTestId('song-input')).toHaveValue('');
   }
 
   for (const page of [first, second]) {

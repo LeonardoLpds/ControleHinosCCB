@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '@/components/ui/typography';
 import type { TextInputInstance } from 'react-native';
-import { Redirect } from 'expo-router';
+import { Redirect, useIsFocused, useNavigation } from 'expo-router';
 import type { Href } from 'expo-router';
+import type { DrawerNavigationProp } from 'expo-router/drawer';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '@/context/session-context';
-import type { RehearsalPerformance } from '@/lib/rehearsal';
 import {
   formatSongCode,
   getNextPosition,
   positionLabels,
-  positionShortLabels,
   positions,
   serviceLabels,
   serviceTypes,
@@ -23,12 +23,20 @@ import { createPerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
 import {
   formatRehearsalBadge,
-  getLastServicePerformance,
+  getServicePerformances,
   markForRehearsal,
 } from '@/lib/rehearsal';
+import type { RehearsalPerformance } from '@/lib/rehearsal';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
-import { Button, Chip, Notice, Page, TextField } from '@/components/kit';
+import { Keypad } from '@/components/launch/keypad';
+import { NumberDisplay } from '@/components/launch/number-display';
+import { SelectMenu } from '@/components/launch/select-menu';
+import { RollingText } from '@/components/launch/rolling-text';
+import { appendDigit, removeDigit } from '@/components/launch/number';
+import { Button, TextField } from '@/components/kit';
+
+type DrawerParamList = Record<string, object | undefined>;
 
 const newKey = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
   const random = Math.floor(Math.random() * 16);
@@ -36,24 +44,32 @@ const newKey = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch
 });
 
 export default function LaunchScreen() {
-  const { role, message, appendSong, services, performances } = useSession();
+  const { role, appendSong, services, performances } = useSession();
   const [serviceDate, setServiceDate] = useState(todayIso);
   const [serviceType, setServiceType] = useState<ServiceType>('official');
   const [position, setPosition] = useState<Position>('silence');
   const [songKind, setSongKind] = useState<SongKind>('hymn');
   const [songInput, setSongInput] = useState('');
-  const [validationError, setValidationError] = useState('');
+  const [shakeKey, setShakeKey] = useState(0);
   const [draft, setDraft] = useState<PerformanceSubmission | null>(null);
-  const [serviceSheetOpen, setServiceSheetOpen] = useState(false);
-  const [positionSheetOpen, setPositionSheetOpen] = useState(false);
-  const [kindSheetOpen, setKindSheetOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<'service' | 'position' | null>(null);
+  const [thisServiceSheetOpen, setThisServiceSheetOpen] = useState(false);
   const [rehearsalTarget, setRehearsalTarget] = useState<RehearsalPerformance | null>(null);
   const [rehearsalReason, setRehearsalReason] = useState('');
   const [rehearsalError, setRehearsalError] = useState('');
-  const [rehearsalConfirmation, setRehearsalConfirmation] = useState('');
   const [savingRehearsal, setSavingRehearsal] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
   const inputRef = useRef<TextInputInstance>(null);
+
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
+  const navigation = useNavigation<DrawerNavigationProp<DrawerParamList>>();
+
+  // The launch screen draws its own header; every other drawer screen keeps
+  // the shared one.
+  useLayoutEffect(() => {
+    navigation.setOptions({ headerShown: false });
+  }, [navigation]);
 
   // Focus after the render that applies the submit result: focusing during the
   // event handler loses the race against the re-render on slower devices.
@@ -63,13 +79,24 @@ export default function LaunchScreen() {
     return () => cancelAnimationFrame(frame);
   }, [focusRequest]);
 
-  const lastPerformance = getLastServicePerformance(services, performances, { serviceDate, serviceType });
-
+  // The dropdown closes on Escape on the web, like the reference design.
   useEffect(() => {
-    if (!rehearsalConfirmation) return;
-    const timer = setTimeout(() => setRehearsalConfirmation(''), 4000);
-    return () => clearTimeout(timer);
-  }, [rehearsalConfirmation]);
+    if (Platform.OS !== 'web' || !openMenu) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenMenu(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [openMenu]);
+
+  const servicePerformances = getServicePerformances(services, performances, { serviceDate, serviceType });
+  const lastPerformance = servicePerformances.length > 0
+    ? servicePerformances[servicePerformances.length - 1]
+    : null;
+  const lastCode = lastPerformance ? formatRehearsalBadge(lastPerformance.kind, lastPerformance.number) : null;
+  const hasNumber = songInput.trim().length > 0;
+  const invalidNumber = hasNumber && !validateSongRange(songKind, Number(songInput));
+  const canSubmit = hasNumber && !invalidNumber;
 
   if (!canWrite(role)) return <Redirect href={'/(app)/history' as Href} />;
 
@@ -77,40 +104,43 @@ export default function LaunchScreen() {
     setFocusRequest((request) => request + 1);
   }
 
-  function selectServiceType(value: ServiceType) {
-    setServiceType(value);
-    setServiceSheetOpen(false);
+  function selectServiceType(value: string) {
+    setServiceType(value as ServiceType);
+    setOpenMenu(null);
   }
 
-  function selectPosition(value: Position) {
-    setPosition(value);
-    setPositionSheetOpen(false);
+  function selectPosition(value: string) {
+    setPosition(value as Position);
+    setOpenMenu(null);
   }
 
   function selectSongKind(value: SongKind) {
     setSongKind(value);
     setSongInput('');
-    setValidationError('');
-    setKindSheetOpen(false);
     focusInput();
   }
 
   function appendSuccess(submission: PerformanceSubmission) {
     setDraft(null);
     setSongInput('');
-    setValidationError('');
     setPosition(getNextPosition(submission.position));
     focusInput();
+  }
+
+  /** Keeps the display and OK in sync with a new typed value. */
+  function updateSongInput(next: string) {
+    setSongInput(next);
+    if (next.trim() && !validateSongRange(songKind, Number(next))) {
+      setShakeKey((current) => current + 1);
+    }
   }
 
   function submit() {
     const number = Number(songInput);
     if (!songInput.trim() || !validateSongRange(songKind, number)) {
-      setValidationError(songKind === 'hymn' ? 'Use um Hino de 1 a 480.' : 'Use um Coro de 1 a 6.');
       focusInput();
       return;
     }
-    setValidationError('');
     const submission = createPerformanceSubmission(
       formatSongCode(songKind, number),
       newKey(),
@@ -132,6 +162,20 @@ export default function LaunchScreen() {
       if (!saved) return;
       appendSuccess(submission);
     });
+  }
+
+  function handleKey(key: string) {
+    if (key === 'ok') {
+      submit();
+      return;
+    }
+    if (key === 'del') {
+      setSongInput((current) => removeDigit(current));
+      return;
+    }
+    const next = appendDigit(songInput, key, songKind === 'hymn' ? 3 : 1);
+    if (next === songInput) return;
+    updateSongInput(next);
   }
 
   function openRehearsalSheet() {
@@ -161,7 +205,6 @@ export default function LaunchScreen() {
       .then(() => {
         setRehearsalTarget(null);
         setRehearsalReason('');
-        setRehearsalConfirmation(`Marcado para ensaio: ${formatRehearsalBadge(target.kind, target.number)}.`);
         focusInput();
       })
       .catch((error: unknown) => {
@@ -170,156 +213,260 @@ export default function LaunchScreen() {
       .finally(() => setSavingRehearsal(false));
   }
 
-  return <Page width="quickEntry">
-    {message ? <Notice>{message}</Notice> : null}
+  return (
+    <View className="flex-1 bg-paper" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <View className="mx-auto w-full max-w-[520px] flex-1 px-5">
+        {/* Cabeçalho: menu, marca e data. */}
+        <View className="h-11 flex-row items-center gap-2.5">
+          <Pressable
+            nativeID={focused ? 'drawer-trigger' : undefined}
+            testID={focused ? 'open-drawer' : undefined}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir menu"
+            onPress={() => navigation.openDrawer()}
+            className="h-11 w-11 items-center justify-center active:opacity-60"
+          >
+            <View className="gap-1">
+              <View className="h-[1.5px] w-[18px] bg-ink" />
+              <View className="h-[1.5px] w-[18px] bg-ink" />
+              <View className="h-[1.5px] w-[18px] bg-ink" />
+            </View>
+          </Pressable>
+          <Text
+            className="text-[12px] text-ink"
+            style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500', letterSpacing: 2 }}
+          >
+            HINOS CCB
+          </Text>
+          <View className="ml-auto">
+            <DateField
+              variant="plain"
+              value={serviceDate}
+              label="Data do culto"
+              onChange={setServiceDate}
+              testID="service-date"
+            />
+          </View>
+        </View>
 
-    <View className="flex-row flex-wrap items-center gap-2.5">
-      <Pressable
-        testID="service-type-trigger"
-        accessibilityRole="button"
-        accessibilityLabel={`Tipo de culto: ${serviceLabels[serviceType]}`}
-        onPress={() => setServiceSheetOpen(true)}
-        className="min-h-11 justify-center py-1 active:opacity-60"
-      >
-        <Text className="text-accent text-[15px] font-semibold">{serviceLabels[serviceType]} ⌄</Text>
-      </Pressable>
-      <DateField value={serviceDate} label="Data do culto" onChange={setServiceDate} testID="service-date" />
-      <Pressable
-        testID="position-trigger"
-        accessibilityRole="button"
-        accessibilityLabel={`Posição litúrgica: ${positionShortLabels[position]}`}
-        onPress={() => setPositionSheetOpen(true)}
-        className="min-h-11 justify-center py-1 active:opacity-60"
-      >
-        <Text className="text-accent text-[15px] font-semibold">Posição {positionShortLabels[position]} ⌄</Text>
-      </Pressable>
-    </View>
+        {/* Selects de culto e posição. */}
+        <View className="z-10 h-[62px] flex-row items-center">
+          <View className="max-w-[220px] flex-1">
+            <SelectMenu
+              label="CULTO"
+              value={serviceType}
+              options={serviceTypes.map((value) => ({
+                value,
+                label: serviceLabels[value],
+                testID: `service-type-${value}`,
+              }))}
+              open={openMenu === 'service'}
+              onToggle={() => setOpenMenu((current) => (current === 'service' ? null : 'service'))}
+              onSelect={selectServiceType}
+              triggerTestID="service-type-trigger"
+              panelTestID="service-type-sheet"
+              panelMinWidth={250}
+            />
+          </View>
+          <View className="ml-auto">
+            <SelectMenu
+              label="POSIÇÃO"
+              value={position}
+              options={positions.map((value) => ({
+                value,
+                label: positionLabels[value],
+                testID: `position-${value}`,
+              }))}
+              open={openMenu === 'position'}
+              onToggle={() => setOpenMenu((current) => (current === 'position' ? null : 'position'))}
+              onSelect={selectPosition}
+              align="end"
+              triggerTestID="position-trigger"
+              panelTestID="position-sheet"
+              panelMinWidth={190}
+              animateValue
+            />
+          </View>
+        </View>
 
-    <View className="w-full max-w-[460px] self-center gap-2 mt-3">
-      <View className="h-16 flex-row items-stretch overflow-hidden rounded-field border border-borderStrong bg-surface">
-        <Pressable
-          testID="song-kind-trigger"
-          accessibilityRole="button"
-          accessibilityLabel={`Tipo de música: ${songKind === 'hymn' ? 'Hino' : 'Coro'}`}
-          onPress={() => setKindSheetOpen(true)}
-          className="justify-center px-4 active:bg-accentSoft"
+        {/* Entrada do número: abas, display, campo real invisível e mensagens. */}
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="flex-grow items-center justify-center gap-3"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <Text className="text-accent text-[16px] font-bold">{songKind === 'hymn' ? 'Hino' : 'Coro'} ▾</Text>
-        </Pressable>
-        <TextInput
-          ref={inputRef}
-          testID="song-input"
-          value={songInput}
-          onChangeText={(text) => { setSongInput(text.replace(/\D/g, '')); setValidationError(''); }}
-          onSubmitEditing={submit}
-          keyboardType="number-pad"
-          inputMode="numeric"
-          maxLength={songKind === 'hymn' ? 3 : 1}
-          autoFocus
-          editable={!draft}
-          placeholder={songKind === 'hymn' ? '000' : '0'}
-          placeholderTextColorClassName="text-textTertiary"
-          className="flex-1 min-w-0 bg-transparent text-text text-[26px] font-bold text-center px-2 py-2"
+          <View className="h-4 flex-row items-center gap-3">
+            <Pressable
+              testID="song-kind-hymn"
+              accessibilityRole="button"
+              accessibilityState={{ selected: songKind === 'hymn' }}
+              onPress={() => selectSongKind('hymn')}
+              className="min-h-11 justify-center"
+            >
+              <Text
+                className={`text-[12px] ${songKind === 'hymn' ? 'text-ink' : 'text-inkMuted'}`}
+                style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500', letterSpacing: 2 }}
+              >
+                HINO
+              </Text>
+            </Pressable>
+            <Text className="text-[10px] text-inkMuted">/</Text>
+            <Pressable
+              testID="song-kind-chorus"
+              accessibilityRole="button"
+              accessibilityState={{ selected: songKind === 'chorus' }}
+              onPress={() => selectSongKind('chorus')}
+              className="min-h-11 justify-center"
+            >
+              <Text
+                className={`text-[12px] ${songKind === 'chorus' ? 'text-ink' : 'text-inkMuted'}`}
+                style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500', letterSpacing: 2 }}
+              >
+                CORO
+              </Text>
+            </Pressable>
+          </View>
+
+          <View className="relative w-full items-center">
+            <NumberDisplay value={songInput} invalid={invalidNumber} shakeKey={shakeKey} />
+            {/* Campo acessível e alvo do e2e: o teclado do aparelho nunca abre. */}
+            <TextInput
+              ref={inputRef}
+              testID="song-input"
+              value={songInput}
+              onChangeText={(text) => {
+                const next = text.replace(/\D/g, '');
+                if (next === songInput) return;
+                updateSongInput(next);
+              }}
+              onSubmitEditing={submit}
+              keyboardType="number-pad"
+              inputMode="numeric"
+              maxLength={songKind === 'hymn' ? 3 : 1}
+              autoFocus
+              showSoftInputOnFocus={false}
+              editable={!draft}
+              accessibilityLabel={songKind === 'hymn' ? 'Número do hino' : 'Número do coro'}
+              className="absolute h-px w-px opacity-0"
+            />
+          </View>
+
+          {draft ? (
+            <View className="w-full items-center gap-1">
+              <Text className="text-center text-[11px] text-inkMuted">
+                Rascunho pendente: {draft.value} · {serviceLabels[draft.serviceType]} em {formatDateBR(draft.serviceDate)} · {positionLabels[draft.position]}
+              </Text>
+              <Pressable
+                testID="retry-performance"
+                accessibilityRole="button"
+                onPress={retry}
+                className="min-h-11 justify-center px-2 active:opacity-60"
+              >
+                <Text className="text-[11px] text-ink underline">Tentar novamente</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </ScrollView>
+
+        <Keypad onKey={handleKey} disabled={Boolean(draft)} okDisabled={!canSubmit} />
+
+        {/* Rodapé: último lançado do culto e atalho de ensaio. */}
+        <View className="h-11 flex-row items-center justify-between">
+          <Pressable
+            testID="neste-culto-button"
+            accessibilityRole="button"
+            accessibilityLabel="Ver hinos lançados neste culto"
+            onPress={() => setThisServiceSheetOpen(true)}
+            className="min-h-11 flex-row items-center gap-1.5 active:opacity-60"
+          >
+            <Text
+              className="text-[9px] text-inkMuted"
+              style={{ fontFamily: 'Archivo', fontWeight: '500', letterSpacing: 1.5 }}
+            >
+              NESTE CULTO
+            </Text>
+            {lastCode ? (
+              <RollingText
+                testID="neste-culto-last"
+                value={`· ${lastCode}`}
+                textClassName="text-[9px] text-inkMuted"
+                textStyle={{ fontFamily: 'Archivo', fontWeight: '500', letterSpacing: 1.5 }}
+              />
+            ) : null}
+            <Text className="text-[9px] text-inkMuted">›</Text>
+          </Pressable>
+          {lastPerformance ? (
+            <Pressable
+              testID="mark-rehearsal-button"
+              accessibilityRole="button"
+              accessibilityLabel={`Marcar ${formatRehearsalBadge(lastPerformance.kind, lastPerformance.number)} para ensaio`}
+              onPress={openRehearsalSheet}
+              className="min-h-11 justify-center active:opacity-60"
+            >
+              <Text
+                className="text-[9px] text-ink"
+                style={{ fontFamily: 'Archivo', fontWeight: '500', letterSpacing: 1.5 }}
+              >
+                MARCAR PARA ENSAIAR ›
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {/* Fecha o dropdown ao tocar fora; fica abaixo dos selects. */}
+        {openMenu ? (
+          <Pressable
+            className="absolute inset-0 z-[5]"
+            onPress={() => setOpenMenu(null)}
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+        ) : null}
+      </View>
+
+      <BottomSheet
+        visible={thisServiceSheetOpen}
+        onClose={() => setThisServiceSheetOpen(false)}
+        title="Neste culto"
+        testID="neste-culto-sheet"
+      >
+        {servicePerformances.length === 0 ? (
+          <Text className="text-textSecondary text-[14px]">Nenhum hino lançado neste culto.</Text>
+        ) : (
+          servicePerformances.map((performance) => (
+            <View key={performance.id} className="flex-row items-center justify-between gap-3">
+              <Text className="text-text text-[14px]">{positionLabels[performance.position]}</Text>
+              <Text className="text-text text-[14px] font-semibold">
+                {formatRehearsalBadge(performance.kind, performance.number)}
+              </Text>
+            </View>
+          ))
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        visible={Boolean(rehearsalTarget)}
+        onClose={closeRehearsalSheet}
+        title={rehearsalTarget ? `Ensaio · ${formatRehearsalBadge(rehearsalTarget.kind, rehearsalTarget.number)}` : 'Marcar para ensaio'}
+        testID="rehearsal-sheet"
+      >
+        <TextField
+          label="Motivo"
+          testID="rehearsal-reason-input"
+          value={rehearsalReason}
+          onChangeText={(text) => { setRehearsalReason(text); setRehearsalError(''); }}
+          placeholder="Ex.: andamento lento na 2ª estrofe"
+          multiline
         />
-        <Pressable
-          testID="submit-performance"
-          accessibilityRole="button"
-          accessibilityState={{ disabled: Boolean(draft) }}
-          disabled={Boolean(draft)}
-          onPress={submit}
-          className={`justify-center items-center px-4 active:bg-accentSoft ${draft ? 'opacity-45' : ''}`}
-        >
-          <Text className="text-accent text-[17px] font-extrabold">OK</Text>
-        </Pressable>
-      </View>
-      {validationError ? <Text accessibilityRole="alert" testID="song-validation-error" className="text-danger text-[14px] leading-5">{validationError}</Text> : null}
-      {lastPerformance ? <Pressable
-        testID="mark-rehearsal-button"
-        accessibilityRole="button"
-        accessibilityLabel={`Marcar ${formatRehearsalBadge(lastPerformance.kind, lastPerformance.number)} para ensaio`}
-        onPress={openRehearsalSheet}
-        className="self-end min-h-11 justify-center px-1 active:opacity-60"
-      >
-        <Text className="text-textSecondary text-[15px]">
-          Ensaio · <Text className="text-text font-semibold">{formatRehearsalBadge(lastPerformance.kind, lastPerformance.number)}</Text>
-        </Text>
-      </Pressable> : null}
+        {rehearsalError ? <Text accessibilityRole="alert" testID="rehearsal-error" className="text-danger text-[14px]">{rehearsalError}</Text> : null}
+        <Button
+          label={savingRehearsal ? 'Salvando…' : 'Salvar'}
+          testID="rehearsal-save-button"
+          onPress={saveRehearsal}
+        />
+      </BottomSheet>
     </View>
-
-    {draft ? <View className="w-full max-w-[460px] self-center gap-2.5 p-3 rounded-field bg-accentSoft">
-      <Text className="text-text text-[14px] leading-5">
-        Rascunho pendente: {draft.value} · {serviceLabels[draft.serviceType]} em {formatDateBR(draft.serviceDate)} · {positionLabels[draft.position]}
-      </Text>
-      <Button label="Tentar novamente" testID="retry-performance" variant="secondary" onPress={retry} />
-    </View> : null}
-
-    {rehearsalConfirmation ? <Text accessibilityRole="alert" testID="rehearsal-confirmation" className="text-accent text-[14px] text-center">
-      {rehearsalConfirmation}
-    </Text> : null}
-
-    <BottomSheet visible={serviceSheetOpen} onClose={() => setServiceSheetOpen(false)} title="Tipo de culto" testID="service-type-sheet">
-      <View className="flex-row flex-wrap gap-2">
-        {serviceTypes.map((value) => (
-          <Chip
-            key={value}
-            label={serviceLabels[value]}
-            testID={`service-type-${value}`}
-            selected={serviceType === value}
-            onPress={() => selectServiceType(value)}
-          />
-        ))}
-      </View>
-    </BottomSheet>
-
-    <BottomSheet visible={positionSheetOpen} onClose={() => setPositionSheetOpen(false)} title="Posição litúrgica" testID="position-sheet">
-      <View className="flex-row flex-wrap justify-center gap-2">
-        {positions.map((value) => (
-          <Chip
-            key={value}
-            label={positionShortLabels[value]}
-            accessibilityLabel={positionLabels[value]}
-            testID={`position-${value}`}
-            selected={position === value}
-            onPress={() => selectPosition(value)}
-          />
-        ))}
-      </View>
-    </BottomSheet>
-
-    <BottomSheet visible={kindSheetOpen} onClose={() => setKindSheetOpen(false)} title="Hino ou Coro" testID="song-kind-sheet">
-      <View className="flex-row flex-wrap gap-2">
-        {([['hymn', 'Hino'], ['chorus', 'Coro']] as const).map(([value, label]) => (
-          <Chip
-            key={value}
-            label={label}
-            testID={`song-kind-${value}`}
-            selected={songKind === value}
-            onPress={() => selectSongKind(value)}
-          />
-        ))}
-      </View>
-    </BottomSheet>
-
-    <BottomSheet
-      visible={Boolean(rehearsalTarget)}
-      onClose={closeRehearsalSheet}
-      title={rehearsalTarget ? `Ensaio · ${formatRehearsalBadge(rehearsalTarget.kind, rehearsalTarget.number)}` : 'Marcar para ensaio'}
-      testID="rehearsal-sheet"
-    >
-      <TextField
-        label="Motivo"
-        testID="rehearsal-reason-input"
-        value={rehearsalReason}
-        onChangeText={(text) => { setRehearsalReason(text); setRehearsalError(''); }}
-        placeholder="Ex.: andamento lento na 2ª estrofe"
-        multiline
-      />
-      {rehearsalError ? <Text accessibilityRole="alert" testID="rehearsal-error" className="text-danger text-[14px]">{rehearsalError}</Text> : null}
-      <Button
-        label={savingRehearsal ? 'Salvando…' : 'Salvar'}
-        testID="rehearsal-save-button"
-        onPress={saveRehearsal}
-      />
-    </BottomSheet>
-  </Page>;
+  );
 }

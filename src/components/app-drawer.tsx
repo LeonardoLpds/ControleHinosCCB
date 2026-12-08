@@ -12,6 +12,7 @@ import { InviteSheet } from '@/components/invite-sheet';
 import { AccessRequestSheet } from '@/components/access-request-sheet';
 import { AccountLinkModal } from '@/components/account-modals';
 import { useSession } from '@/context/session-context';
+import { useTheme } from '@/context/theme-context';
 import { useBreakpoints } from '@/hooks/use-breakpoints';
 import { getAccountLinkLabel } from '@/lib/account-recovery';
 import { drawerItems, isAdmin, roleLabel, type DrawerItemKey } from '@/lib/rbac';
@@ -155,6 +156,7 @@ function AppDrawerContent({ navigation, state }: DrawerContentComponentProps) {
     leaveCongregation,
   } = useSession();
   const { isExpanded } = useBreakpoints();
+  const { theme, toggleTheme } = useTheme();
   const drawerStatus = useDrawerStatus();
   const insets = useSafeAreaInsets();
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -262,6 +264,12 @@ function AppDrawerContent({ navigation, state }: DrawerContentComponentProps) {
         <View className="mt-4 gap-1">
           <SectionLabel>Conta</SectionLabel>
           {accountItems.filter((key) => items.includes(key)).map(renderItem)}
+          <DrawerLink
+            testID="drawer-theme-toggle"
+            label={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+            onPress={toggleTheme}
+            role="button"
+          />
         </View>
 
         {busy ? <Text className="text-textSecondary mt-4 text-[13px]">Processando…</Text> : null}

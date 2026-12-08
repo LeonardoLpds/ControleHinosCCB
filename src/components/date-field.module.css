@@ -1,21 +1,36 @@
 .trigger {
-  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 8px 12px;
   border: 0;
-  border-radius: var(--radius-field, 12px);
   background: transparent;
-  color: var(--color-accent);
   font-family: inherit;
-  font-size: 15px;
-  font-weight: 600;
   cursor: pointer;
 }
 
-.trigger:hover {
+.triggerDefault {
+  padding: 8px 12px;
+  border-radius: var(--radius-field, 12px);
+  color: var(--color-accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.triggerDefault:hover {
   background: var(--color-accentSoft);
+}
+
+.triggerPlain {
+  padding: 4px;
+  color: var(--color-ink);
+  font-family: 'SpaceGrotesk', sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+}
+
+.triggerPlain:hover {
+  opacity: 0.6;
 }
 
 .trigger:focus-visible {
@@ -36,12 +51,18 @@
 }
 
 .dialog {
+  position: fixed;
+  inset: 0;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
   padding: 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card, 16px);
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: var(--shadow-overlay);
+  overflow: auto;
+  border: 1px solid var(--color-hairline);
+  border-radius: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: none;
   font-family: inherit;
 }
 
@@ -52,11 +73,11 @@
 }
 
 .dialog::backdrop {
-  background: var(--color-scrim);
+  background: color-mix(in srgb, var(--color-scrim) 55%, transparent);
 }
 
 .root {
-  color: var(--color-text);
+  color: var(--color-ink);
 }
 
 .months {
@@ -77,7 +98,7 @@
 }
 
 .captionLabel {
-  color: var(--color-text);
+  color: var(--color-ink);
   font-size: 15px;
   font-weight: 700;
   text-transform: capitalize;
@@ -96,14 +117,14 @@
   width: 36px;
   height: 36px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: 0;
   background: transparent;
-  color: var(--color-accent);
+  color: var(--color-ink);
   cursor: pointer;
 }
 
 .navButton:hover {
-  background: var(--color-accentSoft);
+  background: var(--color-paperSoft);
 }
 
 .navButton:focus-visible {
@@ -125,7 +146,7 @@
 
 .weekday {
   padding: 4px 0;
-  color: var(--color-textSecondary);
+  color: var(--color-inkMuted);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -140,34 +161,34 @@
   width: 36px;
   height: 36px;
   border: 1px solid transparent;
-  border-radius: 9999px;
+  border-radius: 0;
   background: transparent;
-  color: var(--color-text);
+  color: var(--color-ink);
   font: inherit;
   font-size: 14px;
   cursor: pointer;
 }
 
 .dayButton:hover {
-  background: var(--color-accentSoft);
+  background: var(--color-paperSoft);
 }
 
 .selected .dayButton {
-  background: var(--color-accent);
-  color: var(--color-onAccent);
+  background: var(--color-ink);
+  color: var(--color-paper);
   font-weight: 700;
 }
 
 .today .dayButton {
-  border-color: var(--color-accent);
+  border-color: var(--color-ink);
 }
 
 .outside .dayButton {
-  color: var(--color-textTertiary);
+  color: var(--color-inkGhost);
 }
 
 .disabled .dayButton {
-  color: var(--color-textTertiary);
+  color: var(--color-inkGhost);
   opacity: 0.5;
   cursor: default;
 }
@@ -181,17 +202,20 @@
   align-self: flex-end;
   min-height: 40px;
   padding: 8px 14px;
-  border: 1px solid var(--color-borderStrong);
-  border-radius: var(--radius-field, 12px);
-  background: var(--color-accentSoft);
-  color: var(--color-accent);
-  font-family: inherit;
-  font-weight: 600;
+  border: 1px solid var(--color-hairline);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: 'SpaceGrotesk', sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
 .close:hover {
-  background: var(--color-surfaceMuted);
+  background: var(--color-paperSoft);
 }
 
 .close:focus-visible {

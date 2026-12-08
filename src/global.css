@@ -42,6 +42,12 @@
       --color-danger: #a13232;
       --color-dangerSoft: #f5e3e2;
       --color-focus: #2e7d5b;
+      --color-ink: #121212;
+      --color-inkMuted: #858585;
+      --color-inkGhost: #d6d6d6;
+      --color-paper: #ffffff;
+      --color-paperSoft: #f4f4f0;
+      --color-hairline: #e4e4e4;
     }
 
     @variant dark {
@@ -60,6 +66,12 @@
       --color-danger: #f0a3a3;
       --color-dangerSoft: #3a2020;
       --color-focus: #a5e3c4;
+      --color-ink: #f2f2f0;
+      --color-inkMuted: #9a9a96;
+      --color-inkGhost: #3a3a38;
+      --color-paper: #0b0b0b;
+      --color-paperSoft: #1a1a18;
+      --color-hairline: #2a2a28;
     }
   }
 }

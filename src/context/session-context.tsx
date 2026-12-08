@@ -465,26 +465,57 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const appendSong = useCallback(async (submission: PerformanceSubmission) => {
-    if (!parseSong(submission.value)) {
+    const song = parseSong(submission.value);
+    if (!song) {
       setMessage('Use um Hino de 1 a 480 ou Coro no formato C1 a C6.');
       return false;
     }
     if (!supabase) return false;
+
+    // One execution per liturgical position in a service: relaunching the
+    // same position corrects the existing row instead of appending another.
+    const serviceIds = new Set(
+      services
+        .filter((service) =>
+          service.service_date === submission.serviceDate
+          && service.service_type === submission.serviceType)
+        .map((service) => service.id),
+    );
+    const matching = performances.filter((performance) => serviceIds.has(performance.service_id)
+      && performance.position === submission.position);
+    // The most recent execution is the one the replacement keeps; any earlier
+    // duplicates left by the old append-only behavior are removed below.
+    const existing = matching.pop();
+
     setBusy(true);
     setMessage('');
     try {
-      const { error } = await invokePerformanceSubmission(submission, (args) => supabase!.rpc('append_performance', args));
-      if (error) throw error;
+      if (existing) {
+        const { error } = await supabase.rpc('update_performance', {
+          target_id: existing.id,
+          song_kind: song.kind,
+          song_number: song.number,
+          liturgical_position: submission.position,
+        });
+        if (error) throw error;
+        for (const duplicate of matching) {
+          const { error: removeError } = await supabase.rpc('remove_performance', { target_id: duplicate.id });
+          if (removeError) throw removeError;
+        }
+      } else {
+        const { error } = await invokePerformanceSubmission(submission, (args) => supabase!.rpc('append_performance', args));
+        if (error) throw error;
+      }
     } catch (error) {
       setBusy(false);
       setMessage(`Falha ao salvar. O rascunho foi mantido: ${error instanceof Error ? error.message : 'erro de conexão'}`);
       return false;
     }
     setBusy(false);
-    setMessage('Execução registrada.');
+    setMessage(existing ? 'Execução corrigida.' : 'Execução registrada.');
     await load();
     return true;
-  }, [load]);
+  }, [load, performances, services]);
 
   const saveCorrection = useCallback((id: string, value: string, position: Position) => {
     const parsed = parseSong(value);
