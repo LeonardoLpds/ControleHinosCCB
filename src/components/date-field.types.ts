@@ -9,6 +9,8 @@ export type DateFieldProps = {
   min?: string;
   max?: string;
   testID?: string;
+  /** `plain` drops the accent color and padding for a custom header. */
+  variant?: 'default' | 'plain';
 };
 
 /** Visible trigger text: the chosen date, or the label/placeholder when empty. */

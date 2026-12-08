@@ -20,7 +20,7 @@ function pickerBound(iso: string | undefined, edge: 'start' | 'end'): Date | und
   return date;
 }
 
-export function DateField({ value, onChange, label, min, max, testID }: DateFieldProps) {
+export function DateField({ value, onChange, label, min, max, testID, variant = 'default' }: DateFieldProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Date>(() => isoToDate(value) ?? new Date());
   const accentColor = useCSSVariable('--color-accent') as string | undefined;
@@ -46,9 +46,22 @@ export function DateField({ value, onChange, label, min, max, testID }: DateFiel
       accessibilityRole="button"
       accessibilityLabel={accessibleName}
       onPress={openPicker}
-      className="min-h-11 flex-row items-center rounded-field px-2 py-1 active:bg-accentSoft"
+      className={
+        variant === 'plain'
+          ? 'min-h-11 flex-row items-center px-1 py-1 active:opacity-60'
+          : 'min-h-11 flex-row items-center rounded-field px-2 py-1 active:bg-accentSoft'
+      }
     >
-      <Text className="text-accent text-[15px] font-semibold">{display}</Text>
+      {variant === 'plain' ? (
+        <Text
+          className="text-[10px] text-inkMuted"
+          style={{ fontFamily: 'Archivo', fontWeight: '500', letterSpacing: 1 }}
+        >
+          {display}
+        </Text>
+      ) : (
+        <Text className="text-accent text-[15px] font-semibold">{display}</Text>
+      )}
     </Pressable>
   );
 

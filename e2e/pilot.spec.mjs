@@ -203,7 +203,6 @@ test('Quick Launch validates song ranges, advances the position and marks the la
   await expect(songInput).toHaveValue('481');
   await expect(songInput).toBeFocused();
 
-  await page.getByTestId('song-kind-trigger').click();
   await page.getByTestId('song-kind-chorus').click();
   await songInput.fill('7');
   await page.getByTestId('submit-performance').click();
@@ -214,15 +213,14 @@ test('Quick Launch validates song ranges, advances the position and marks the la
   await expect(page.getByText('Execução registrada.').first()).toBeVisible();
   await expect(songInput).toHaveValue('');
   await expect(songInput).toBeFocused();
-  await expect(page.getByTestId('position-trigger')).toContainText('Posição 1');
+  await expect(page.getByTestId('position-trigger')).toContainText('Hino 1');
 
-  await page.getByTestId('song-kind-trigger').click();
   await page.getByTestId('song-kind-hymn').click();
   await songInput.fill('480');
   await page.getByTestId('submit-performance').click();
-  await expect(page.getByTestId('position-trigger')).toContainText('Posição 2');
+  await expect(page.getByTestId('position-trigger')).toContainText('Hino 2');
 
-  await expect(page.getByTestId('mark-rehearsal-button')).toContainText('Ensaio · 480');
+  await expect(page.getByTestId('mark-rehearsal-button')).toContainText('MARCAR PARA ENSAIAR');
   await page.getByTestId('mark-rehearsal-button').click();
   await page.getByTestId('rehearsal-save-button').click();
   await expect(page.getByTestId('rehearsal-error')).toHaveText('Informe o motivo do ensaio.');

@@ -36,13 +36,13 @@ export function formatRehearsalBadge(kind: SongKind, number: number): string {
 }
 
 /**
- * Last performance recorded for the selected service context.
+ * Every performance of the selected service context, in liturgical order.
  */
-export function getLastServicePerformance(
+export function getServicePerformances<T extends RehearsalPerformance>(
   services: readonly RehearsalService[],
-  performances: readonly RehearsalPerformance[],
+  performances: readonly T[],
   criteria: { serviceDate: string; serviceType: ServiceType },
-): RehearsalPerformance | null {
+): T[] {
   const serviceIds = new Set(
     services
       .filter((service) =>
@@ -50,11 +50,22 @@ export function getLastServicePerformance(
         && service.service_type === criteria.serviceType)
       .map((service) => service.id),
   );
-  if (serviceIds.size === 0) return null;
+  if (serviceIds.size === 0) return [];
 
-  const candidates = performances
+  return performances
     .filter((performance) => serviceIds.has(performance.service_id))
     .sort((left, right) => left.ordinal - right.ordinal);
+}
+
+/**
+ * Last performance recorded for the selected service context.
+ */
+export function getLastServicePerformance(
+  services: readonly RehearsalService[],
+  performances: readonly RehearsalPerformance[],
+  criteria: { serviceDate: string; serviceType: ServiceType },
+): RehearsalPerformance | null {
+  const candidates = getServicePerformances(services, performances, criteria);
   return candidates.length > 0 ? candidates[candidates.length - 1] : null;
 }
 

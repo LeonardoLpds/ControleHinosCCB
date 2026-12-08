@@ -17,6 +17,8 @@ export type SelectMenuProps = {
   align?: 'start' | 'end';
   triggerTestID?: string;
   panelTestID?: string;
+  /** Keeps the panel wide enough for long option labels. */
+  panelMinWidth?: number;
 };
 
 /**
@@ -33,6 +35,7 @@ export function SelectMenu({
   align = 'start',
   triggerTestID,
   panelTestID,
+  panelMinWidth,
 }: SelectMenuProps) {
   const selected = options.find((option) => option.value === value);
   const selectedLabel = selected?.label ?? value;
@@ -56,7 +59,7 @@ export function SelectMenu({
         <View className="flex-row items-center gap-2">
           <Text
             numberOfLines={1}
-            className="text-[15px] text-ink"
+            className="shrink text-[15px] text-ink"
             style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500' }}
           >
             {selectedLabel}
@@ -74,6 +77,7 @@ export function SelectMenu({
       {open ? (
         <View
           testID={panelTestID}
+          style={panelMinWidth ? { minWidth: panelMinWidth } : undefined}
           className={[
             'absolute top-full z-10 min-w-full border border-hairline bg-paper',
             align === 'end' ? 'right-0' : 'left-0',

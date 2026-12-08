@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatRehearsalBadge,
   getLastServicePerformance,
+  getServicePerformances,
   splitRehearsalItems,
 } from '../rehearsal';
 import type { RehearsalItem, RehearsalPerformance, RehearsalService } from '../rehearsal';
@@ -75,6 +76,39 @@ describe('getLastServicePerformance', () => {
 
   it('returns null when the selected service has no performance', () => {
     expect(getLastServicePerformance([], [], { serviceDate: '2026-12-06', serviceType: 'official' })).toBeNull();
+  });
+});
+
+describe('getServicePerformances', () => {
+  it('returns every performance of the selected service in ordinal order', () => {
+    const result = getServicePerformances(
+      [service()],
+      [
+        performance({ id: 'second', ordinal: 2 }),
+        performance({ id: 'first', ordinal: 1 }),
+      ],
+      { serviceDate: '2026-12-06', serviceType: 'official' },
+    );
+
+    expect(result.map((entry) => entry.id)).toEqual(['first', 'second']);
+  });
+
+  it('keeps extra fields from the caller performance type', () => {
+    const result = getServicePerformances(
+      [service()],
+      [{ ...performance(), position: 'hymn_1' }],
+      { serviceDate: '2026-12-06', serviceType: 'official' },
+    );
+
+    expect(result[0].position).toBe('hymn_1');
+  });
+
+  it('ignores another date or service type', () => {
+    expect(getServicePerformances(
+      [service({ service_type: 'youth' })],
+      [performance()],
+      { serviceDate: '2026-12-06', serviceType: 'official' },
+    )).toEqual([]);
   });
 });
 
