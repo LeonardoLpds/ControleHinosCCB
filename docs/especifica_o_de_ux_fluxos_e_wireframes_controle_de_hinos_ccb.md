@@ -3,6 +3,8 @@
 **Documento:** Product & UX Design Specification  
 **Objetivo:** Servir como fonte única de verdade para a reestruturação visual e de navegação do aplicativo (Web PWA e Mobile Expo), garantindo uma interface minimalista, sem atrito e orientada ao uso real durante os cultos.
 
+> **Referência visual vs. referência de fluxo:** o [`wireframe.png`](./wireframe.png) é a referência visual (layout, rótulos e hierarquia). Este documento é a referência de fluxo (navegação, regras e estados). Se um wireframe em texto abaixo divergir do PNG, siga o PNG para a aparência e mantenha as regras de fluxo descritas aqui.
+
 ---
 
 ## 1. Diretrizes Gerais de Design e Navegação
@@ -158,13 +160,12 @@ Tela limpa de foco único para registro durante o culto. **Usuários `leitura` n
 |                                       |
 |                                       |
 |                                       |
-|   Culto Oficial ✎   06/12/2026 📅     |
-|   Posição: S ▾                        |
+|   Culto Oficial ⌄   06/12/2026 📅     |
+|   Posição S ⌄                         |
 |   +---------+-----------------+---+   |
 |   | Hino  v | 000             |OK |   |
 |   +---------+-----------------+---+   |
-|                                       |
-|   [ 🎵 Marcar [157] para ensaio ]     | <- Só aparece se houver >= 1 hino no dia
+|                        Ensaio · 157   | <- N = último hino; oculto se não houver hino no dia
 |                                       |
 |                                       |
 +---------------------------------------+
@@ -172,19 +173,19 @@ Tela limpa de foco único para registro durante o culto. **Usuários `leitura` n
 
 * **Componentes e Comportamento:**
   1. **Cabeçalho:** Apenas o ícone de **Menu Hambúrguer (`☰`)** no canto superior esquerdo.
-  2. **Linha de Contexto do Culto:**
-     * `Culto Oficial ✎`: Ao tocar, abre um *Bottom-Sheet* com as opções: `Culto Oficial`, `Reunião de Jovens e Menores` e `Santa Ceia`.
+  2. **Linha de Contexto do Culto (rótulos clicáveis, sem aparência de campo de formulário):**
+     * `Culto Oficial ⌄`: Ao tocar, abre um *Bottom-Sheet* com as opções: `Culto Oficial`, `Reunião de Jovens e Menores` e `Santa Ceia`.
      * `06/12/2026 📅`: Padrão é a data atual. Ao tocar, abre o *Date Picker* nativo para lançamentos retroativos.
-  3. **Etiqueta de Posição (`Posição: S ▾`):**
+  3. **Etiqueta de Posição (`Posição S ⌄`):**
      * Exibe o próximo slot automático da sequência (`S` → `1` → `2` → `3` → `4` → `5` → `6` → `E` → `Extra`).
      * Ao tocar na etiqueta, abre um seletor rápido para pular uma posição (ex: hino suprimido) ou corrigir um slot específico. Os próximos lançamentos seguem a partir da posição escolhida.
   4. **Bloco Único de Entrada (`[Prefixo Dropdown] + [Input Number] + [Botão OK]`):**
      * **Dropdown de Prefixo:** Alterna entre `Hino` (valida números de `1` a `480`) e `Coro` (valida números de `1` a `6`).
      * **Input Number:** Tipo numérico (`keyboardType="number-pad"` / `inputMode="numeric"`), garantindo que o teclado numérico abra automaticamente no celular. Foco contínuo.
      * **Botão `OK`:** Valida o intervalo (`1-480` ou `1-6`), salva o hino no culto da data/tipo selecionados, limpa o campo e avança a posição para o próximo slot.
-  5. **Botão Contextual Pós-Execução (`Marcar [000] para ensaio`):**
-     * **Regra de Exibição:** Fica oculto se ainda não houver nenhum hino lançado no culto do dia. Assim que o primeiro hino é confirmado (ex: `157`), aparece logo abaixo do campo exibindo o código do **último hino registrado** (`Marcar [157] para ensaio`).
-     * **Interação:** Como o encarregado só percebe falhas técnicas *depois* que a orquestra toca o hino, basta tocar nesse botão antes de digitar o próximo. Abre-se um *Bottom-Sheet* com campo de motivo (ex: *"Andamento lento na 2ª estrofe"*) e botão `Salvar`.
+  5. **Rótulo Contextual Pós-Execução (`Ensaio · N`):**
+     * **Regra de Exibição:** Fica oculto se ainda não houver nenhum hino lançado no culto do dia. Assim que o primeiro hino é confirmado (ex: `157`), aparece alinhado à direita, logo abaixo do campo, exibindo o código do **último hino registrado** como `Ensaio · 157` — sem colchetes e com apenas o número em negrito.
+     * **Interação:** Como o encarregado só percebe falhas técnicas *depois* que a orquestra toca o hino, basta tocar nesse rótulo antes de digitar o próximo. Abre-se um *Bottom-Sheet* com campo de motivo (ex: *"Andamento lento na 2ª estrofe"*) e botão `Salvar`.
 
 ---
 
@@ -231,7 +232,7 @@ Ao tocar no ícone `☰` (disponível tanto na Tela Principal para `escrita`/`ad
 |  10:31                        📶 🔋  |
 |  ☰   Histórico                        |
 |                                       |
-|  [ Filtrar por Data / Tipo de Culto ] |
+|  Data 📅      (Oficial) (Jovens) (Ceia)|
 |                                       |
 |  +---------------------------------+  |
 |  | 06/12/2026 • Culto Oficial      |  |
@@ -250,6 +251,9 @@ Ao tocar no ícone `☰` (disponível tanto na Tela Principal para `escrita`/`ad
 +---------------------------------------+
 ```
 
+* **Filtros:**
+  * **Data:** é um *datepicker* (`DateField`), não um campo de texto livre. Permite filtrar um dia exato e limpar o filtro para voltar à lista completa.
+  * **Tipo de culto:** chips para `Culto Oficial`, `Reunião de Jovens e Menores` e `Santa Ceia`.
 * **Funcionalidades:**
   * Para perfil **`leitura`**: Visualização em tempo real dos hinos lançados no culto atual e nos cultos anteriores.
   * Para perfis **`escrita` / `admin`**: Além de visualizar, ao abrir um culto passado ou do dia, pode editar posições, excluir hinos e **marcar qualquer hino histórico para ensaio**.
@@ -264,15 +268,15 @@ sequenceDiagram
     participant UI as Tela Principal
     participant DB as Supabase (PostgreSQL)
 
-    Note over UI: Culto Oficial | 06/12/2026<br/>Posição: S (Silêncio)
+    Note over UI: Culto Oficial · 06/12/2026<br/>Posição S (Silêncio)
     M->>UI: Seleciona [Hino], digita "157" e toca em [OK]
     UI->>DB: INSERT culto_hinos (hino: H-157, pos: S)
     DB-->>UI: Sucesso
-    UI->>UI: Limpa campo, avança para "Posição: 1"<br/>Exibe botão: "Marcar [157] para ensaio"
+    UI->>UI: Limpa campo, avança para "Posição 1"<br/>Exibe rótulo: "Ensaio · 157"
 
     Note over M: Orquestra toca o Hino 157.<br/>Encarregado nota andamento lento.
 
-    M->>UI: Toca em "Marcar [157] para ensaio"
+    M->>UI: Toca em "Ensaio · 157"
     UI-->>M: Abre Bottom-Sheet (Motivo)
     M->>UI: Digita "Andamento muito lento" e salva
     UI->>DB: INSERT ensaio_pendentes (hino: H-157, motivo)
@@ -280,7 +284,7 @@ sequenceDiagram
 
     M->>UI: Digita próximo hino "434" e toca em [OK]
     UI->>DB: INSERT culto_hinos (hino: H-434, pos: 1)
-    UI->>UI: Avança para "Posição: 2"<br/>Atualiza botão para: "Marcar [434] para ensaio"
+    UI->>UI: Avança para "Posição 2"<br/>Atualiza rótulo para: "Ensaio · 434"
 ```
 
 ---
@@ -292,8 +296,8 @@ sequenceDiagram
 | **UC-01** | **Entrada Rápida em Comum Existente** | Irmão (Novo no App) | 1. Informa Nome e digita "Cohab".<br>2. Seleciona "Cohab Raposo Tavares" no autocomplete.<br>3. Toca em `Entrar`.<br>4. Sistema autentica anonimamente sem e-mail como `leitura` e abre direto na **Tela de Histórico**. |
 | **UC-02** | **Fundação de Nova Comum (Auto-Admin)** | Encarregado / Músico | 1. Informa Nome e digita nome de comum inexistente.<br>2. Toca em `Entrar` e cai na tela *Nova Congregação*.<br>3. Digita apenas o e-mail e toca em `Entrar`.<br>4. Sistema cria comum, atribui `admin` ao usuário sem confirmação de e-mail e abre a **Tela Principal**. |
 | **UC-03** | **Lançamento Sequencial com Dropdown** | `escrita` / `admin` | 1. Na Tela Principal, escolhe `Coro` no dropdown.<br>2. Tenta digitar `8` → sistema bloqueia pois `Coro` aceita apenas `1` a `6`.<br>3. Digita `2` e toca em `OK`.<br>4. Salva `C-02` na posição atual, limpa input e avança posição. |
-| **UC-04** | **Alteração de Tipo de Culto e Data** | `escrita` / `admin` | 1. Toca em `Culto Oficial ✎` → escolhe `Santa Ceia`.<br>2. Toca na data → escolhe domingo passado.<br>3. Lançamentos seguintes passam a gravar no culto retroativo de Santa Ceia. |
-| **UC-05** | **Marcar Hino Anterior para Ensaio** | `escrita` / `admin` | 1. Após lançar o hino `157`, toca no botão `Marcar [157] para ensaio`.<br>2. Informa o motivo no bottom-sheet e salva.<br>3. O hino aparece pendente na tela **Ensaio Mensal** acessível via menu hambúrguer. |
+| **UC-04** | **Alteração de Tipo de Culto e Data** | `escrita` / `admin` | 1. Toca em `Culto Oficial ⌄` → escolhe `Santa Ceia`.<br>2. Toca na data → escolhe domingo passado.<br>3. Lançamentos seguintes passam a gravar no culto retroativo de Santa Ceia. |
+| **UC-05** | **Marcar Hino Anterior para Ensaio** | `escrita` / `admin` | 1. Após lançar o hino `157`, toca no rótulo `Ensaio · 157`.<br>2. Informa o motivo no bottom-sheet e salva.<br>3. O hino aparece pendente na tela **Ensaio Mensal** acessível via menu hambúrguer. |
 | **UC-06** | **Compartilhar Convite de Uso Único** | `admin` | 1. Abre menu hambúrguer → toca em `Gerar Convite`.<br>2. Escolhe `Escrita` no bottom-sheet.<br>3. Código único é gerado, copiado para área de transferência e abre o menu de compartilhamento nativo. |
 | **UC-07** | **Solicitar Permissão de Acesso** | `leitura` / `escrita` | 1. Abre menu hambúrguer → toca em `Solicitar Acesso`.<br>2. Escolhe `Escrita` ou `Admin`.<br>3. Sistema registra pedido e notifica administradores da comum. |
 | **UC-08** | **Finalizar / Vincular Conta** | Qualquer Usuário | 1. Abre menu hambúrguer → toca em `Criar Conta` (ou `Vincular Conta`).<br>2. Vincula conta Google ou define senha para o e-mail.<br>3. Mantém o mesmo `user_id`, comum e permissões sem perda de dados. |

@@ -4,13 +4,14 @@ import {
   canManageService,
   canMarkForRehearsal,
   canRemovePerformance,
-  canRestorePerformance,
-  canViewRemovedPerformances,
   filterPerformances,
   filterServices,
   formatPerformanceCode,
   formatPerformanceLabel,
-  formatPerformanceRow,
+  formatPerformancePosition,
+  formatPerformanceTitle,
+  formatServiceHeading,
+  groupHistory,
 } from '../history';
 import type { HistoryPerformance, HistoryService } from '../history';
 
@@ -18,7 +19,6 @@ const service = (overrides: Partial<HistoryService> = {}): HistoryService => ({
   id: 'service-1',
   service_date: '2026-12-06',
   service_type: 'official',
-  removed_at: null,
   ...overrides,
 });
 
@@ -29,7 +29,6 @@ const performance = (overrides: Partial<HistoryPerformance> = {}): HistoryPerfor
   number: 157,
   position: 'silence',
   ordinal: 1,
-  removed_at: null,
   ...overrides,
 });
 
@@ -38,10 +37,9 @@ describe('filterServices', () => {
     service({ id: 'official-06', service_date: '2026-12-06', service_type: 'official' }),
     service({ id: 'youth-06', service_date: '2026-12-06', service_type: 'youth' }),
     service({ id: 'official-03', service_date: '2026-12-03', service_type: 'official' }),
-    service({ id: 'removed-06', service_date: '2026-12-06', service_type: 'communion', removed_at: '2026-12-06T12:00:00.000Z' }),
   ];
 
-  it('returns every visible service when the date is empty and the type is all', () => {
+  it('returns every service when the date is empty and the type is all', () => {
     const result = filterServices(services, { date: '', serviceType: 'all' });
 
     expect(result.map((item) => item.id)).toEqual(['official-06', 'youth-06', 'official-03']);
@@ -58,44 +56,61 @@ describe('filterServices', () => {
 
     expect(result.map((item) => item.id)).toEqual(['youth-06']);
   });
-
-  it('hides removed services unless asked to include them', () => {
-    const visible = filterServices(services, { date: '2026-12-06', serviceType: 'communion' });
-    expect(visible).toEqual([]);
-
-    const withRemoved = filterServices(
-      services,
-      { date: '2026-12-06', serviceType: 'communion' },
-      { includeRemoved: true },
-    );
-    expect(withRemoved.map((item) => item.id)).toEqual(['removed-06']);
-  });
 });
 
 describe('filterPerformances', () => {
   const performances = [
     performance({ id: 'visible-2', ordinal: 2, number: 434, position: 'hymn_1' }),
-    performance({ id: 'removed', ordinal: 3, number: 12, removed_at: '2026-12-06T12:00:00.000Z' }),
     performance({ id: 'visible-1', ordinal: 1, number: 157 }),
     performance({ id: 'other-service', service_id: 'service-2', ordinal: 1 }),
   ];
 
-  it('keeps only visible performances for read and write roles', () => {
+  it('keeps the performances of one service in ordinal order', () => {
     const result = filterPerformances(performances, { serviceId: 'service-1' });
 
     expect(result.map((item) => item.id)).toEqual(['visible-1', 'visible-2']);
   });
 
-  it('includes removed performances for admins and keeps ordinal order', () => {
-    const result = filterPerformances(performances, { serviceId: 'service-1', includeRemoved: true });
+  it('groups every performance per service and keeps ordinal order', () => {
+    const result = filterPerformances(performances);
 
-    expect(result.map((item) => item.id)).toEqual(['visible-1', 'visible-2', 'removed']);
+    expect(result.map((item) => item.id)).toEqual(['visible-1', 'visible-2', 'other-service']);
+  });
+});
+
+describe('groupHistory', () => {
+  const services = [
+    service({ id: 'old', service_date: '2026-12-03', service_type: 'official' }),
+    service({ id: 'new-youth', service_date: '2026-12-06', service_type: 'youth' }),
+    service({ id: 'new-official', service_date: '2026-12-06', service_type: 'official' }),
+  ];
+  const performances = [
+    performance({ id: 'second', service_id: 'new-official', ordinal: 2 }),
+    performance({ id: 'first', service_id: 'new-official', ordinal: 1 }),
+    performance({ id: 'old-one', service_id: 'old', ordinal: 1 }),
+    performance({ id: 'unrelated', service_id: 'other-service', ordinal: 1 }),
+  ];
+
+  it('orders groups by date, newest first, and keeps performances ordinal-sorted', () => {
+    const result = groupHistory(services, performances, { serviceType: 'all' });
+
+    expect(result.map((group) => group.service.id)).toEqual(['new-official', 'new-youth', 'old']);
+    expect(result[0].performances.map((item) => item.id)).toEqual(['first', 'second']);
+    expect(result[1].performances).toEqual([]);
+    expect(result[2].performances.map((item) => item.id)).toEqual(['old-one']);
   });
 
-  it('does not leak performances from another service', () => {
-    const result = filterPerformances(performances, { includeRemoved: true });
+  it('applies the exact ISO date and type filters', () => {
+    const result = groupHistory(services, performances, { date: '2026-12-06', serviceType: 'youth' });
 
-    expect(result.map((item) => item.service_id)).toEqual(['service-1', 'service-1', 'service-1', 'service-2']);
+    expect(result.map((group) => group.service.id)).toEqual(['new-youth']);
+  });
+});
+
+describe('formatServiceHeading', () => {
+  it('shows day/month and the type label', () => {
+    expect(formatServiceHeading(service({ service_date: '2026-12-04', service_type: 'official' }))).toBe('04/12 · Culto Oficial');
+    expect(formatServiceHeading(service({ service_date: '2026-12-11', service_type: 'youth' }))).toBe('11/12 · Reunião de Jovens e Menores');
   });
 });
 
@@ -109,14 +124,17 @@ describe('formatPerformanceCode', () => {
   });
 });
 
-describe('formatPerformanceLabel and formatPerformanceRow', () => {
+describe('formatPerformanceLabel, formatPerformanceTitle and formatPerformancePosition', () => {
   it('adds the liturgical position label', () => {
     expect(formatPerformanceLabel(performance({ kind: 'hymn', number: 123, position: 'hymn_2' }))).toBe('123 · Hino 2');
     expect(formatPerformanceLabel(performance({ kind: 'chorus', number: 3, position: 'closing' }))).toBe('C3 · Encerramento');
   });
 
-  it('prefixes the row with the performance ordinal', () => {
-    expect(formatPerformanceRow(performance({ ordinal: 2, kind: 'hymn', number: 434, position: 'hymn_1' }))).toBe('2. 434 · Hino 1');
+  it('builds the two row lines: song title and short position', () => {
+    expect(formatPerformanceTitle(performance({ kind: 'hymn', number: 434 }))).toBe('Hino 434');
+    expect(formatPerformanceTitle(performance({ kind: 'chorus', number: 3 }))).toBe('Coro 3');
+    expect(formatPerformancePosition(performance({ position: 'hymn_1' }))).toBe('Posição 1');
+    expect(formatPerformancePosition(performance({ position: 'closing' }))).toBe('Posição E');
   });
 });
 
@@ -133,18 +151,11 @@ describe('role capabilities', () => {
     expect(canEditPerformance('read')).toBe(false);
     expect(canRemovePerformance('read')).toBe(false);
     expect(canMarkForRehearsal('read')).toBe(false);
-    expect(canRestorePerformance('read')).toBe(false);
     expect(canManageService('read')).toBe(false);
-    expect(canViewRemovedPerformances('read')).toBe(false);
   });
 
-  it('reserves restoration and service management to admins', () => {
-    expect(canRestorePerformance('write')).toBe(false);
+  it('reserves service removal to admins', () => {
     expect(canManageService('write')).toBe(false);
-    expect(canViewRemovedPerformances('write')).toBe(false);
-
-    expect(canRestorePerformance('admin')).toBe(true);
     expect(canManageService('admin')).toBe(true);
-    expect(canViewRemovedPerformances('admin')).toBe(true);
   });
 });

@@ -17,7 +17,7 @@ Construir primeiro um fluxo confiável para registrar e consultar os hinos execu
 - Hino é apenas tipo + número validado de 1 a 480; corinho é um hino curto de um único coro, numerado de 1 a 6 e digitado com prefixo `C`. Não será necessário cadastrar 486 linhas de catálogo.
 - As execuções guardam a posição: silêncio, hinos 1 a 6, encerramento e extras. Cada confirmação limpa o campo e avança para a próxima posição. Repetir o mesmo hino/corinho conta como outra execução.
 - O registro funciona com conexão. Mudanças aparecem em tempo real para usuários com acesso à mesma Comum Congregação. O histórico permite consultar, lançar cultos passados, corrigir e remover execuções.
-- Remoções são lógicas, preservam quem/quando removeu e podem ser recuperadas por admin.
+- Remoções são definitivas: a linha é apagada, sem restauração (ADR 0005).
 - A versão web será PWA. Android e web entram no piloto; iOS fica fora do primeiro marco.
 - Depois do piloto, entregar métricas e depois ensaios mensais. Anúncios e Ko-fi entram após o piloto e antes do lançamento público; a tela de entrada do culto permanece sem anúncios.
 
@@ -59,14 +59,14 @@ Construir primeiro um fluxo confiável para registrar e consultar os hinos execu
 
 **Saída:** duas pessoas conectadas veem o mesmo culto; cada item confirmado aparece uma vez, na ordem certa, e o fluxo continua após falha de rede sem descartar o texto digitado.
 
-### 3. Histórico, correções e recuperação
+### 3. Histórico, correções e remoção
 
 1. Consultar cultos passados por data e tipo e registrar um culto retroativo.
-2. Corrigir/remover/restaurar execuções segundo o papel de acesso; somente admin remove/restaura um culto inteiro.
-3. Gravar uma trilha de remoção/restauração com autor e horário, sem apagar definitivamente o registro.
-4. Testar que itens removidos não entram nas contagens e que a restauração recupera histórico e métricas.
+2. Corrigir/remover execuções segundo o papel de acesso; somente admin remove um culto inteiro.
+3. Apagar a linha de vez na remoção, sem colunas de remoção nem trilha de auditoria (ADR 0005).
+4. Testar que uma execução removida não aparece mais no histórico nem nas contagens.
 
-**Saída:** o piloto corrige enganos de lançamento e recupera remoções acidentais sem perder autoria ou histórico.
+**Saída:** o piloto corrige enganos de lançamento e remove registros sem guardar dados sem uso.
 
 ### 4. Preparar e executar o piloto
 
@@ -79,7 +79,7 @@ Construir primeiro um fluxo confiável para registrar e consultar os hinos execu
 
 ### 5. Métricas
 
-Depois de validar dados reais no piloto: ranking de execuções, última execução, itens mais/menos/nunca executados e filtros por período, tipo de culto e repertório. Cada execução repetida conta separadamente; remoções recuperáveis não contam enquanto estiverem removidas.
+Depois de validar dados reais no piloto: ranking de execuções, última execução, itens mais/menos/nunca executados e filtros por período, tipo de culto e repertório. Cada execução repetida conta separadamente; execuções removidas não existem mais.
 
 ### 6. Ensaios mensais
 
@@ -96,7 +96,7 @@ O trabalho será dividido em tarefas verticais pequenas e sequenciais, com o age
 1. **Fundação + domínio/RLS:** migrations, papéis, vínculo único, identidade do primeiro admin, convites e testes de isolamento. É o trabalho de maior risco; usar Codex/Gemini para a implementação ou revisão de segurança e registrar a justificativa.
 2. **Onboarding e gestão de acesso:** fluxos de conta, Comum Congregação, solicitações, convites e transferência segura do admin.
 3. **Registro em tempo real:** contrato de escrita do backend primeiro; depois, UI de entrada rápida e posições litúrgicas em Android/web.
-4. **Histórico e recuperação:** listagem, correções, remoção/restauração e trilha de autoria.
+4. **Histórico e remoção:** listagem, correções e remoção definitiva.
 5. **Integração e piloto:** build PWA/Android, RLS/concurrency checks e validação ponta a ponta.
 6. Após o piloto, workers separados para métricas, ensaio mensal e monetização conforme as dependências acima.
 

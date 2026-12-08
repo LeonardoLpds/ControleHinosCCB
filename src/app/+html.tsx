@@ -8,9 +8,11 @@ export default function Root({ children }: PropsWithChildren) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#235a45" />
+        {/* The browser chrome color is derived from --color-accent once the document and its stylesheet are ready. */}
+        <meta name="theme-color" />
         <link rel="manifest" href="/manifest.json" />
         {headNodes}
+        <script dangerouslySetInnerHTML={{ __html: "(() => { const meta = document.querySelector('meta[name=\"theme-color\"]'); if (!meta) return; const apply = () => { const color = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim(); if (color) meta.setAttribute('content', color); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply, { once: true }); else apply(); if (typeof matchMedia === 'function') matchMedia('(prefers-color-scheme: dark)').addEventListener('change', apply); })();" }} />
         <ScrollViewStyleReset />
       </head>
       <body {...bodyAttributes}>

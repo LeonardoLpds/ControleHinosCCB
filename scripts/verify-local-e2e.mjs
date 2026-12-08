@@ -33,6 +33,7 @@ try {
     EXPO_PUBLIC_SUPABASE_URL: readEnv('API_URL'),
     EXPO_PUBLIC_SUPABASE_ANON_KEY: readEnv('ANON_KEY'),
     CI: process.env.CI ?? '1',
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, '--max-old-space-size=8192'].filter(Boolean).join(' '),
   };
   run('npx', ['playwright', 'test'], { env: environment });
 } finally {

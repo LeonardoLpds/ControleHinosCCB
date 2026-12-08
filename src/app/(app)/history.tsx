@@ -1,25 +1,31 @@
 import { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { router } from 'expo-router';
+import type { Href } from 'expo-router';
+import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import type { Performance } from '@/context/session-context';
 import type { Position, ServiceType, SongKind } from '@/lib/domain';
-import { formatIsoDate, positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/lib/domain';
+import { positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/lib/domain';
 import {
   canEditPerformance,
   canManageService,
   canMarkForRehearsal,
   canRemovePerformance,
-  canRestorePerformance,
-  canViewRemovedPerformances,
-  filterPerformances,
-  filterServices,
   formatPerformanceCode,
-  formatPerformanceRow,
+  formatPerformanceLabel,
+  formatPerformancePosition,
+  formatPerformanceTitle,
+  formatServiceHeading,
+  groupHistory,
 } from '@/lib/history';
 import { markForRehearsal } from '@/lib/rehearsal';
+import { canWrite } from '@/lib/rbac';
+import { runRpc } from '@/lib/rpc';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { Button, Card, Field, Notice, Page, PickerRow, uiStyles } from '@/components/ui-kit';
+import { DateField } from '@/components/date-field';
+import { Button, Chip, IconButton, Notice, Page, TextField } from '@/components/kit';
 
 type HistoryTarget = Pick<Performance, 'id' | 'kind' | 'number' | 'position'>;
 
@@ -29,7 +35,7 @@ const serviceTypeFilters = [
 ] as const;
 
 export default function HistoryScreen() {
-  const { role, services, performances, message, busy, run, saveCorrection } = useSession();
+  const { role, services, performances, message, busy, run, load, saveCorrection } = useSession();
   const [dateFilter, setDateFilter] = useState('');
   const [serviceType, setServiceType] = useState<ServiceType | 'all'>('all');
 
@@ -43,22 +49,44 @@ export default function HistoryScreen() {
   const [rehearsalReason, setRehearsalReason] = useState('');
   const [rehearsalError, setRehearsalError] = useState('');
 
+  const [actionTarget, setActionTarget] = useState<HistoryTarget | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [serviceToRemove, setServiceToRemove] = useState<string | null>(null);
+
   const canEdit = canEditPerformance(role);
   const canRemove = canRemovePerformance(role);
   const canMark = canMarkForRehearsal(role);
-  const canRestore = canRestorePerformance(role);
   const canManage = canManageService(role);
-  const includeRemoved = canViewRemovedPerformances(role);
 
-  const filteredServices = filterServices(
-    services,
-    { date: dateFilter.trim(), serviceType },
-    { includeRemoved },
-  );
+  const groups = groupHistory(services, performances, { date: dateFilter, serviceType });
 
-  function rpc(name: string, args: Record<string, unknown>, success: string) {
-    if (!supabase) return;
-    void run(() => supabase!.rpc(name, args), success);
+  function clearFilters() {
+    setDateFilter('');
+    setServiceType('all');
+  }
+
+  function removeService() {
+    if (!serviceToRemove || !supabase) return;
+    const serviceId = serviceToRemove;
+    setServiceToRemove(null);
+    void run(() => supabase!.from('services').delete().eq('id', serviceId), 'Culto removido.');
+  }
+
+  function openActions(item: HistoryTarget) {
+    setActionTarget(item);
+    setConfirmingRemove(false);
+  }
+
+  function closeActions() {
+    setActionTarget(null);
+    setConfirmingRemove(false);
+  }
+
+  function removePerformance() {
+    if (!actionTarget) return;
+    const target = actionTarget;
+    closeActions();
+    runRpc(run, 'remove_performance', { target_id: target.id }, 'Execução removida.');
   }
 
   function openEdit(item: HistoryTarget) {
@@ -116,74 +144,99 @@ export default function HistoryScreen() {
 
   return <Page>
     {message ? <Notice>{message}</Notice> : null}
-    {busy ? <ActivityIndicator color="#235a45" /> : null}
+    {busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
 
-    <Card title="Histórico de Cultos">
-      <Field
-        label="Filtrar por data (AAAA-MM-DD)"
+    <View className="flex-row flex-wrap items-center gap-2">
+      <DateField
+        label="Filtrar por data"
         testID="history-date"
         value={dateFilter}
-        onChangeText={setDateFilter}
-        placeholder="Todas as datas"
-        autoCapitalize="none"
-        keyboardType="numbers-and-punctuation"
+        onChange={setDateFilter}
       />
-      {dateFilter ? <Button label="Limpar data" secondary testID="history-date-clear" onPress={() => setDateFilter('')} /> : null}
-      <PickerRow
-        testIDPrefix="history-service-type"
-        values={serviceTypeFilters}
-        selected={serviceType}
-        onSelect={(value) => setServiceType(value as ServiceType | 'all')}
-      />
+      {dateFilter ? <Button label="Limpar data" variant="secondary" testID="history-date-clear" onPress={() => setDateFilter('')} /> : null}
+      {serviceTypeFilters.map(([value, label]) => <Chip
+        key={value}
+        label={label}
+        selected={serviceType === value}
+        testID={`history-service-type-${value}`}
+        onPress={() => setServiceType(value)}
+      />)}
+    </View>
 
-      {filteredServices.map((service) => {
-        const rows = filterPerformances(performances, { serviceId: service.id, includeRemoved });
-        const serviceActive = service.removed_at === null;
-        return <View key={service.id} testID={`history-service-${service.id}`} style={uiStyles.service}>
-          <Text style={uiStyles.serviceTitle}>
-            {formatIsoDate(service.service_date)} · {serviceLabels[service.service_type]}{service.removed_at ? ' · removido' : ''}
-          </Text>
+    {groups.map(({ service, performances: rows }) => <View key={service.id} testID={`history-service-${service.id}`} className="gap-2 border-t border-border pt-2.5">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text className="flex-1 text-[16px] font-bold text-accent">
+          {formatServiceHeading(service)}
+        </Text>
+        <Text
+          accessibilityLabel={`${rows.length} ${rows.length === 1 ? 'execução' : 'execuções'}`}
+          className="text-[13px] text-textTertiary tabular-nums"
+        >
+          {rows.length}
+        </Text>
+      </View>
 
-          {rows.map((item) => item.removed_at !== null ? <View key={item.id} style={uiStyles.historyRow}>
-            <Text style={uiStyles.body}>Removido: {formatPerformanceRow(item)}</Text>
-            {canRestore ? <Button
-              label="Restaurar"
-              secondary
-              testID={`history-restore-${item.id}`}
-              onPress={() => rpc('restore_performance', { target_id: item.id }, 'Execução restaurada.')}
-            /> : null}
-          </View> : <View key={item.id} style={uiStyles.historyRow}>
-            <Text style={uiStyles.body}>{formatPerformanceRow(item)}</Text>
-            {serviceActive ? <>
-              {canEdit ? <Button label="Corrigir" secondary testID={`history-edit-${item.id}`} onPress={() => openEdit(item)} /> : null}
-              {canRemove ? <Button label="Remover" secondary testID={`history-remove-${item.id}`} onPress={() => rpc('remove_performance', { target_id: item.id }, 'Execução removida.')} /> : null}
-              {canMark ? <Button label="Marcar ensaio" secondary testID={`history-rehearsal-${item.id}`} onPress={() => openRehearsal(item)} /> : null}
-            </> : null}
-          </View>)}
-
-          {rows.length === 0 ? <Text style={uiStyles.body}>Nenhuma execução registrada.</Text> : null}
-
-          {canManage ? <Button
-            label={service.removed_at ? 'Restaurar Culto' : 'Remover Culto'}
-            secondary
-            testID={`history-service-toggle-${service.id}`}
-            onPress={() => rpc('set_service_removed', { target_id: service.id, restore: Boolean(service.removed_at) }, service.removed_at ? 'Culto restaurado.' : 'Culto removido.')}
+      {rows.map((item) => <View key={item.id} testID={`history-performance-${item.id}`} className="min-h-14 flex-row items-center gap-2">
+        <View className="min-w-0 flex-1 gap-0.5">
+          <Text numberOfLines={1} className="text-[15px] font-semibold leading-5 text-text tabular-nums">{formatPerformanceTitle(item)}</Text>
+          <Text numberOfLines={1} className="text-[13px] leading-4 text-textSecondary">{formatPerformancePosition(item)}</Text>
+        </View>
+        <View className="shrink-0 flex-row items-center">
+          {canEdit ? <IconButton
+            icon={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+            accessibilityLabel={`Corrigir execução ${formatPerformanceCode(item)}`}
+            testID={`history-edit-${item.id}`}
+            onPress={() => openEdit(item)}
           /> : null}
-        </View>;
-      })}
+          {canMark ? <IconButton
+            icon={{ ios: 'music.note', android: 'music_note', web: 'music_note' }}
+            accessibilityLabel={`Marcar ${formatPerformanceCode(item)} para ensaio`}
+            testID={`history-rehearsal-${item.id}`}
+            onPress={() => openRehearsal(item)}
+          /> : null}
+          {canRemove ? <IconButton
+            icon={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
+            accessibilityLabel={`Mais ações para ${formatPerformanceCode(item)}`}
+            testID={`history-overflow-${item.id}`}
+            onPress={() => openActions(item)}
+          /> : null}
+        </View>
+      </View>)}
 
-      {services.length === 0 ? <Text style={uiStyles.body}>Nenhum Culto registrado ainda.</Text> : null}
-      {services.length > 0 && filteredServices.length === 0 ? <Text style={uiStyles.body}>Nenhum Culto com estes filtros.</Text> : null}
-    </Card>
+      {rows.length === 0 ? <Text className="text-[15px] leading-[22px] text-text">Nenhuma execução registrada.</Text> : null}
+
+      {canManage ? <Button
+        label="Remover Culto"
+        variant="secondary"
+        testID={`history-service-remove-${service.id}`}
+        onPress={() => setServiceToRemove(service.id)}
+      /> : null}
+    </View>)}
+
+    {services.length === 0 ? <View testID="history-empty" className="items-center gap-3 py-8">
+      <Text className="text-center text-[15px] text-textSecondary">Nenhum Culto registrado ainda.</Text>
+      {canWrite(role)
+        ? <Button label="Lançar hinos" testID="history-empty-launch" onPress={() => router.push('/(app)/launch' as Href)} />
+        : <Button label="Atualizar" testID="history-empty-refresh" onPress={() => void load()} />}
+    </View> : null}
+    {services.length > 0 && groups.length === 0 ? <View testID="history-empty-filtered" className="items-center gap-3 py-8">
+      <Text className="text-center text-[15px] text-textSecondary">Nenhum Culto com estes filtros.</Text>
+      <Button label="Limpar filtros" testID="history-filter-clear" onPress={clearFilters} />
+    </View> : null}
 
     <BottomSheet visible={editing !== null} onClose={closeEdit} title="Corrigir execução" testID="history-edit-sheet">
-      <PickerRow
-        testIDPrefix="history-edit-kind"
-        values={[['hymn', 'Hino'], ['chorus', 'Coro']] as const}
-        selected={editKind}
-        onSelect={(value) => { setEditKind(value as SongKind); setEditNumber(''); setEditError(''); }}
-      />
-      <Field
+      <View className="flex-row flex-wrap gap-2">
+        {([['hymn', 'Hino'], ['chorus', 'Coro']] as const).map(([value, label]) => (
+          <Chip
+            key={value}
+            label={label}
+            testID={`history-edit-kind-${value}`}
+            selected={editKind === value}
+            onPress={() => { setEditKind(value); setEditNumber(''); setEditError(''); }}
+          />
+        ))}
+      </View>
+      <TextField
         label={editKind === 'hymn' ? 'Hino (1 a 480)' : 'Coro (1 a 6)'}
         testID="history-edit-number"
         value={editNumber}
@@ -192,20 +245,25 @@ export default function HistoryScreen() {
         inputMode="numeric"
         maxLength={editKind === 'hymn' ? 3 : 1}
       />
-      <PickerRow
-        testIDPrefix="history-edit-position"
-        values={positions.map((value) => [value, positionLabels[value]] as const)}
-        selected={editPosition}
-        onSelect={(value) => setEditPosition(value as Position)}
-      />
-      {editError ? <Text accessibilityRole="alert" testID="history-edit-error" style={styles.error}>{editError}</Text> : null}
+      <View className="flex-row flex-wrap gap-2">
+        {positions.map((value) => (
+          <Chip
+            key={value}
+            label={positionLabels[value]}
+            testID={`history-edit-position-${value}`}
+            selected={editPosition === value}
+            onPress={() => setEditPosition(value)}
+          />
+        ))}
+      </View>
+      {editError ? <Text accessibilityRole="alert" testID="history-edit-error" className="text-danger text-[14px]">{editError}</Text> : null}
       <Button label="Salvar correção" testID="history-edit-save" onPress={saveEdit} />
-      <Button label="Cancelar" secondary onPress={closeEdit} />
+      <Button label="Cancelar" variant="secondary" onPress={closeEdit} />
     </BottomSheet>
 
     <BottomSheet visible={rehearsalTarget !== null} onClose={closeRehearsal} title="Marcar para ensaio" testID="history-rehearsal-sheet">
-      {rehearsalTarget ? <Text style={uiStyles.body}>{formatPerformanceCode(rehearsalTarget)} · {positionLabels[rehearsalTarget.position]}</Text> : null}
-      <Field
+      {rehearsalTarget ? <Text className="text-[15px] leading-[22px] text-text">{formatPerformanceCode(rehearsalTarget)} · {positionLabels[rehearsalTarget.position]}</Text> : null}
+      <TextField
         label="Motivo"
         testID="history-rehearsal-reason"
         value={rehearsalReason}
@@ -213,13 +271,44 @@ export default function HistoryScreen() {
         placeholder="Ex.: andamento lento na 2ª estrofe"
         multiline
       />
-      {rehearsalError ? <Text accessibilityRole="alert" testID="history-rehearsal-error" style={styles.error}>{rehearsalError}</Text> : null}
+      {rehearsalError ? <Text accessibilityRole="alert" testID="history-rehearsal-error" className="text-danger text-[14px]">{rehearsalError}</Text> : null}
       <Button label="Salvar" testID="history-rehearsal-save" onPress={saveRehearsal} />
-      <Button label="Cancelar" secondary onPress={closeRehearsal} />
+      <Button label="Cancelar" variant="secondary" onPress={closeRehearsal} />
+    </BottomSheet>
+
+    <BottomSheet
+      visible={actionTarget !== null}
+      onClose={closeActions}
+      title={confirmingRemove ? 'Remover execução' : 'Ações'}
+      testID="history-actions-sheet"
+    >
+      {actionTarget ? <Text className="text-[15px] leading-[22px] text-textSecondary">{formatPerformanceLabel(actionTarget)}</Text> : null}
+      {confirmingRemove ? <>
+        <Text className="text-[15px] leading-[22px] text-text">Esta ação não pode ser desfeita.</Text>
+        <Button label="Remover" variant="danger" testID="history-confirm-remove" onPress={removePerformance} />
+        <Button label="Cancelar" variant="secondary" onPress={() => setConfirmingRemove(false)} />
+      </> : <>
+        <Button
+          label="Remover execução"
+          variant="danger"
+          testID={actionTarget ? `history-remove-${actionTarget.id}` : undefined}
+          onPress={() => setConfirmingRemove(true)}
+        />
+        <Button label="Cancelar" variant="secondary" onPress={closeActions} />
+      </>}
+    </BottomSheet>
+
+    <BottomSheet
+      visible={serviceToRemove !== null}
+      onClose={() => setServiceToRemove(null)}
+      title="Remover Culto"
+      testID="history-service-remove-sheet"
+    >
+      <Text className="text-[15px] leading-[22px] text-text">
+        Todas as Execuções deste Culto também serão removidas. Esta ação não pode ser desfeita.
+      </Text>
+      <Button label="Remover" variant="danger" testID="history-service-confirm-remove" onPress={removeService} />
+      <Button label="Cancelar" variant="secondary" onPress={() => setServiceToRemove(null)} />
     </BottomSheet>
   </Page>;
 }
-
-const styles = {
-  error: { color: '#8a2f2f', fontSize: 14 },
-} as const;

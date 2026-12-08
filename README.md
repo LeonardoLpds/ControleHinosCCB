@@ -22,7 +22,7 @@ npx playwright install chromium
 npm run verify:local-e2e
 ```
 
-O workflow do GitHub roda uma aplicação web real contra Supabase local para retry após resposta perdida e gravações concorrentes, além dos testes pgTAP de isolamento e autorização. Pull requests executam apenas os checks, sem secrets e sem deploy. Em push no `main`, a mesma pipeline aplica migrations pendentes no Supabase piloto e publica o site na Vercel, somente depois dos checks. O run `47566560576` confirmou essa ordem: checks, e2e local, dry-run e aplicação da migration, depois deploy de produção na Vercel. A matriz automatizada e os passos manuais que ainda dependem de validação da PWA no domínio público, de aparelhos reais e de eventos Realtime entre contas estão em [docs/PILOT.md](docs/PILOT.md). O app suporta Android e web; iOS, sincronização offline, métricas e remoção física ficam fora do piloto.
+O workflow do GitHub roda uma aplicação web real contra Supabase local para retry após resposta perdida e gravações concorrentes, além dos testes pgTAP de isolamento e autorização. Pull requests executam apenas os checks, sem secrets e sem deploy. Em push no `main`, a mesma pipeline aplica migrations pendentes no Supabase piloto e publica o site na Vercel, somente depois dos checks. O run `47566560576` confirmou essa ordem: checks, e2e local, dry-run e aplicação da migration, depois deploy de produção na Vercel. A matriz automatizada e os passos manuais que ainda dependem de validação da PWA no domínio público, de aparelhos reais e de eventos Realtime entre contas estão em [docs/PILOT.md](docs/PILOT.md). O app suporta Android e web; iOS, sincronização offline e métricas ficam fora do piloto.
 
 ## Build Android do piloto
 

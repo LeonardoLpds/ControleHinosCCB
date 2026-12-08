@@ -80,7 +80,7 @@ Os jobs de verificação do workflow `.github/workflows/verify.yml` rodam testes
 - **#3:** sessão anônima, vínculo por e-mail, primeiro Admin confirmado, descoberta por nome/cidade, adesão de leitura e vínculo único protegido por chave primária/RLS.
 - **#4:** pedidos de escrita, aprovação/recusa, Convites de uso único com papel e prazo de 48 horas, gestão de membros e proteção do último Admin confirmado.
 - **#5:** tipos/data do Culto, validação de Hino/Corinho, execução ordenada por RPC serializado, idempotência e assinatura Realtime.
-- **#6:** histórico por data/tipo, correção, remoção lógica e restauração autorizadas; trigger grava eventos de auditoria com autor/horário.
+- **#6:** histórico por data/tipo, correção e remoção autorizadas. A remoção é definitiva desde a ADR 0005: a linha é apagada, sem colunas de remoção, restauração ou auditoria.
 - **#7:** cobertura automatizada de domínio e banco; build Android e export PWA gerados. O APK piloto foi instalado e usado em um aparelho Android. Instalação e atualização da PWA em domínio HTTPS, fluxo de rede lenta, clientes concorrentes e publicação em loja ainda precisam do ambiente/dispositivo do proprietário.
 
 ## Android

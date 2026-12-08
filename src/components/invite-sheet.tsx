@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import { buildInviteUrl, copyAndShareInvite } from '@/lib/invites';
 import { roleLabels, type Role } from '@/lib/rbac';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { Button } from '@/components/ui-kit';
+import { Button } from '@/components/kit';
 
 const inviteRoles: Role[] = ['read', 'write', 'admin'];
 
@@ -32,8 +33,8 @@ export function InviteSheet({ visible, onClose }: { visible: boolean; onClose: (
 
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Gerar Convite" testID="invite-sheet">
-      <Text style={styles.hint}>Escolha o acesso do convidado. O convite vale 48 horas e só pode ser usado uma vez.</Text>
-      <View style={styles.options}>
+      <Text className="text-textSecondary text-[14px] leading-5">Escolha o acesso do convidado. O convite vale 48 horas e só pode ser usado uma vez.</Text>
+      <View className="gap-2">
         {inviteRoles.map((role) => (
           <Button
             key={role}
@@ -43,22 +44,15 @@ export function InviteSheet({ visible, onClose }: { visible: boolean; onClose: (
           />
         ))}
       </View>
-      {busy ? <Text style={styles.hint}>Gerando…</Text> : null}
+      {busy ? <Text className="text-textSecondary text-[14px] leading-5">Gerando…</Text> : null}
       {issuedCode ? (
-        <View style={styles.result}>
-          <Text selectable testID="invite-issued-link" style={styles.code}>{buildInviteUrl(issuedCode)}</Text>
-          <Text selectable testID="invite-issued-code" style={styles.code}>{issuedCode}</Text>
-          {feedback ? <Text style={styles.hint}>{feedback}</Text> : null}
+        <View className="gap-2">
+          <Text selectable testID="invite-issued-link" className="text-[15px] tracking-[1px] p-3 bg-surfaceMuted text-text rounded-control">{buildInviteUrl(issuedCode)}</Text>
+          <Text selectable testID="invite-issued-code" className="text-[15px] tracking-[1px] p-3 bg-surfaceMuted text-text rounded-control">{issuedCode}</Text>
+          {feedback ? <Text className="text-textSecondary text-[14px] leading-5">{feedback}</Text> : null}
         </View>
       ) : null}
-      <Button label="Fechar" secondary onPress={onClose} />
+      <Button label="Fechar" variant="secondary" onPress={onClose} />
     </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  hint: { color: '#64736a', fontSize: 14, lineHeight: 20 },
-  options: { gap: 8 },
-  result: { gap: 8 },
-  code: { fontSize: 15, letterSpacing: 1, padding: 12, backgroundColor: '#f3f6f2', color: '#183d30', borderRadius: 8 },
-});

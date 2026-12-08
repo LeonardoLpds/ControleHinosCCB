@@ -41,9 +41,39 @@ async function openDrawerItem(page, testId) {
   await page.getByTestId(testId).click();
 }
 
+/** Global session messages render on every mounted drawer screen; keep only the visible one. */
+function visibleText(page, text) {
+  return page.getByText(text).filter({ visible: true });
+}
+
 async function closeSheet(page, sheetTestId) {
   await page.getByTestId(sheetTestId).getByText('Fechar', { exact: true }).click();
   await expect(page.getByTestId(sheetTestId)).toHaveCount(0);
+}
+
+const monthNames = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/** Picks an ISO day in a DateField: calendar dialog on desktop, native input on mobile. */
+async function pickDate(page, testId, iso) {
+  const trigger = page.getByTestId(testId);
+  await trigger.click();
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  const [year, month] = iso.split('-').map(Number);
+  const wanted = year * 12 + month;
+  for (let attempt = 0; attempt < 36; attempt += 1) {
+    const caption = (await dialog.getByRole('status').first().innerText()).toLowerCase().replace(' de ', ' ');
+    const [monthName, yearText] = caption.split(/\s+/);
+    const monthIndex = monthNames.indexOf(monthName);
+    expect(monthIndex, `month in "${caption}"`).toBeGreaterThanOrEqual(0);
+    const shown = Number(yearText) * 12 + monthIndex + 1;
+    if (shown === wanted) break;
+    await dialog.getByRole('button', { name: shown < wanted ? 'Ir para o próximo mês' : 'Ir para o mês anterior' }).click();
+  }
+  await dialog.locator(`[data-day="${iso}"] button`).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  const [day, monthNumber] = [iso.slice(8, 10), iso.slice(5, 7)];
+  await expect(trigger).toContainText(`${day}/${monthNumber}/${iso.slice(0, 4)}`);
 }
 
 async function issueInvite(page, role) {
@@ -154,7 +184,7 @@ test('Quick Launch validates song ranges, advances the position and marks the la
     congregationName: `Comum Launch ${suffix}`,
     email: `launch-${suffix}@example.com`,
   });
-  await page.getByTestId('service-date').fill('2026-12-04');
+  await pickDate(page, 'service-date', '2026-12-04');
 
   await page.getByTestId('service-type-trigger').click();
   await expect(page.getByTestId('service-type-sheet')).toBeVisible();
@@ -162,10 +192,11 @@ test('Quick Launch validates song ranges, advances the position and marks the la
     await expect(page.getByTestId(`service-type-${type}`)).toBeVisible();
   }
   await page.getByTestId('service-type-youth').click();
-  await expect(page.getByTestId('service-type-sheet')).toHaveCount(0);
+  await expect(page.getByTestId('service-type-sheet')).toBeHidden();
   await expect(page.getByTestId('service-type-trigger')).toContainText('Reunião de Jovens e Menores');
 
   const songInput = page.getByTestId('song-input');
+  await expect(page.getByTestId('mark-rehearsal-button')).toHaveCount(0);
   await songInput.fill('481');
   await page.getByTestId('submit-performance').click();
   await expect(page.getByTestId('song-validation-error')).toHaveText('Use um Hino de 1 a 480.');
@@ -183,15 +214,15 @@ test('Quick Launch validates song ranges, advances the position and marks the la
   await expect(page.getByText('Execução registrada.').first()).toBeVisible();
   await expect(songInput).toHaveValue('');
   await expect(songInput).toBeFocused();
-  await expect(page.getByTestId('position-trigger')).toContainText('Posição: 1');
+  await expect(page.getByTestId('position-trigger')).toContainText('Posição 1');
 
   await page.getByTestId('song-kind-trigger').click();
   await page.getByTestId('song-kind-hymn').click();
   await songInput.fill('480');
   await page.getByTestId('submit-performance').click();
-  await expect(page.getByTestId('position-trigger')).toContainText('Posição: 2');
+  await expect(page.getByTestId('position-trigger')).toContainText('Posição 2');
 
-  await expect(page.getByTestId('mark-rehearsal-button')).toContainText('Marcar [480] para ensaio');
+  await expect(page.getByTestId('mark-rehearsal-button')).toContainText('Ensaio · 480');
   await page.getByTestId('mark-rehearsal-button').click();
   await page.getByTestId('rehearsal-save-button').click();
   await expect(page.getByTestId('rehearsal-error')).toHaveText('Informe o motivo do ensaio.');
@@ -209,7 +240,8 @@ test('Ensaio Mensal lets writers complete and reopen items and hides controls fr
   });
 
   await openDrawerItem(page, 'drawer-rehearsal');
-  await expect(page.getByText('Ensaio Mensal')).toBeVisible();
+  // The permanent desktop drawer also renders the "Ensaio Mensal" link.
+  await expect(page.getByText('Ensaio Mensal').first()).toBeVisible();
   await page.getByTestId('rehearsal-add-button').click();
   await expect(page.getByTestId('rehearsal-add-sheet')).toBeVisible();
   await page.getByTestId('rehearsal-add-number').fill('25');
@@ -233,7 +265,7 @@ test('Ensaio Mensal lets writers complete and reopen items and hides controls fr
   await context.close();
 });
 
-test('History filters by date and type, edits, removes/restores and marks items, and hides controls from readers', async ({ page, browser }) => {
+test('History filters by date and type, edits, removes executions and services, marks items, and hides controls from readers', async ({ page, browser }) => {
   const suffix = uniqueSuffix();
   await createCongregation(page, {
     memberName: 'Admin Histórico',
@@ -241,7 +273,7 @@ test('History filters by date and type, edits, removes/restores and marks items,
     email: `historico-${suffix}@example.com`,
   });
 
-  await page.getByTestId('service-date').fill('2026-12-04');
+  await pickDate(page, 'service-date', '2026-12-04');
   await page.getByTestId('service-type-trigger').click();
   await page.getByTestId('service-type-official').click();
   await page.getByTestId('position-trigger').click();
@@ -250,7 +282,7 @@ test('History filters by date and type, edits, removes/restores and marks items,
   await page.getByTestId('submit-performance').click();
   await expect(page.getByTestId('song-input')).toHaveValue('');
 
-  await page.getByTestId('service-date').fill('2026-12-11');
+  await pickDate(page, 'service-date', '2026-12-11');
   await page.getByTestId('service-type-trigger').click();
   await page.getByTestId('service-type-youth').click();
   await page.getByTestId('song-input').fill('34');
@@ -258,43 +290,59 @@ test('History filters by date and type, edits, removes/restores and marks items,
   await expect(page.getByTestId('song-input')).toHaveValue('');
 
   await openDrawerItem(page, 'drawer-history');
-  await page.getByTestId('history-date').fill('2026-12-04');
-  await expect(page.getByText('04/12/2026 · Culto Oficial')).toBeVisible();
-  await expect(page.getByText('11/12/2026 · Reunião de Jovens e Menores')).toHaveCount(0);
+  await pickDate(page, 'history-date', '2026-12-04');
+  await expect(page.getByText('04/12 · Culto Oficial')).toBeVisible();
+  await expect(page.getByText('11/12 · Reunião de Jovens e Menores')).toHaveCount(0);
   await page.getByTestId('history-date-clear').click();
   await page.getByTestId('history-service-type-youth').click();
-  await expect(page.getByText('11/12/2026 · Reunião de Jovens e Menores')).toBeVisible();
-  await expect(page.getByText('04/12/2026 · Culto Oficial')).toHaveCount(0);
+  await expect(page.getByText('11/12 · Reunião de Jovens e Menores')).toBeVisible();
+  await expect(page.getByText('04/12 · Culto Oficial')).toHaveCount(0);
   await page.getByTestId('history-service-type-all').click();
 
-  await page.getByTestId('history-date').fill('2026-12-04');
+  await pickDate(page, 'history-date', '2026-12-04');
   await page.locator('[data-testid^="history-edit-"]').click();
   await expect(page.getByTestId('history-edit-sheet')).toBeVisible();
   await page.getByTestId('history-edit-number').fill('13');
   await page.getByTestId('history-edit-save').click();
-  await expect(page.getByText('1. 13 · Hino 1', { exact: true })).toBeVisible();
-  await expect(page.getByText('Execução corrigida.')).toBeVisible();
-
-  await page.locator('[data-testid^="history-remove-"]').click();
-  await expect(page.getByText('Removido: 1. 13 · Hino 1')).toBeVisible();
-  await page.locator('[data-testid^="history-restore-"]').click();
-  await expect(page.getByText('1. 13 · Hino 1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Hino 13', { exact: true })).toBeVisible();
+  await expect(visibleText(page, 'Execução corrigida.')).toBeVisible();
 
   await page.locator('[data-testid^="history-rehearsal-"]').click();
   await expect(page.getByTestId('history-rehearsal-sheet')).toBeVisible();
   await page.getByTestId('history-rehearsal-reason').fill('Refazer o refrão');
   await page.getByTestId('history-rehearsal-save').click();
-  await expect(page.getByText('13 marcado para ensaio.')).toBeVisible();
+  await expect(visibleText(page, '13 marcado para ensaio.')).toBeVisible();
+
+  await pickDate(page, 'history-date', '2026-12-11');
+  await page.locator('[data-testid^="history-overflow-"]').click();
+  await expect(page.getByTestId('history-actions-sheet')).toBeVisible();
+  await page.locator('[data-testid^="history-remove-"]').click();
+  await expect(page.getByTestId('history-confirm-remove')).toBeVisible();
+  await page.getByTestId('history-confirm-remove').click();
+  await expect(visibleText(page, 'Execução removida.')).toBeVisible();
+  await expect(page.getByText('Hino 34', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Removido')).toHaveCount(0);
+  await expect(page.getByText('Restaurar')).toHaveCount(0);
+
+  await page.locator('[data-testid^="history-service-remove-"]').click();
+  await expect(page.getByTestId('history-service-remove-sheet')).toBeVisible();
+  await page.getByTestId('history-service-confirm-remove').click();
+  await expect(visibleText(page, 'Culto removido.')).toBeVisible();
+  await expect(page.getByText('11/12 · Reunião de Jovens e Menores')).toHaveCount(0);
+  await page.getByTestId('history-date-clear').click();
 
   const context = await browser.newContext();
   const reader = await context.newPage();
   await joinWithInvite(reader, page, { role: 'read', name: 'Leitor Histórico' });
   await expect(reader.getByText('Leitor Histórico · Leitura')).toBeVisible();
-  await expect(reader.getByText('1. 13 · Hino 1', { exact: true })).toBeVisible();
+  await expect(reader.getByText('Hino 13', { exact: true })).toBeVisible();
   await expect(reader.locator('[data-testid^="history-edit-"]')).toHaveCount(0);
   await expect(reader.locator('[data-testid^="history-remove-"]')).toHaveCount(0);
   await expect(reader.locator('[data-testid^="history-rehearsal-"]')).toHaveCount(0);
-  await expect(reader.locator('[data-testid^="history-service-toggle-"]')).toHaveCount(0);
+  await expect(reader.locator('[data-testid^="history-overflow-"]')).toHaveCount(0);
+  await expect(reader.locator('[data-testid^="history-service-remove-"]')).toHaveCount(0);
+  await expect(reader.getByText('Removido')).toHaveCount(0);
+  await expect(reader.getByText('Restaurar')).toHaveCount(0);
   await context.close();
 });
 
@@ -458,13 +506,12 @@ test('Access requests are approved in Members, the last admin cannot leave, and 
   await page.reload();
   await openDrawerItem(page, 'drawer-leave');
   await expect(page.getByText('Você é o último admin desta Comum Congregação. Promova outro membro a admin antes de sair.').first()).toBeVisible();
-  await page.getByTestId('close-drawer').click();
 
   await page.reload();
   await openDrawerItem(page, 'drawer-members');
   await expect(page.getByText(/solicitou Admin/)).toBeVisible();
   await page.getByText('Aprovar Admin', { exact: true }).click();
-  await expect(page.getByText('Solicitação aprovada.').first()).toBeVisible();
+  await expect(visibleText(page, 'Solicitação aprovada.')).toBeVisible();
 
   await member.reload();
   await expect(member.getByText('Membro Pedinte · Admin')).toBeVisible();
@@ -489,7 +536,7 @@ test('A lost response keeps the draft and retries the original context without d
     else await route.fulfill({ response });
   });
 
-  await page.getByTestId('service-date').fill('2026-12-04');
+  await pickDate(page, 'service-date', '2026-12-04');
   await page.getByTestId('service-type-trigger').click();
   await page.getByTestId('service-type-official').click();
   await page.getByTestId('position-trigger').click();
@@ -497,10 +544,10 @@ test('A lost response keeps the draft and retries the original context without d
   await page.getByTestId('song-input').fill('12');
   await page.getByTestId('submit-performance').click();
   await expect(page.getByText(/Falha ao salvar\. O rascunho foi mantido:/)).toBeVisible();
-  await expect(page.getByText('Rascunho pendente: 12 · Culto Oficial em 2026-12-04 · Hino 1')).toBeVisible();
+  await expect(page.getByText('Rascunho pendente: 12 · Culto Oficial em 04/12/2026 · Hino 1')).toBeVisible();
 
   // Change the screen context: the retry must still send the original draft.
-  await page.getByTestId('service-date').fill('2026-12-11');
+  await pickDate(page, 'service-date', '2026-12-11');
   await page.getByTestId('service-type-trigger').click();
   await page.getByTestId('service-type-youth').click();
   await page.getByTestId('position-trigger').click();
@@ -514,8 +561,53 @@ test('A lost response keeps the draft and retries the original context without d
   ]);
 
   await openDrawerItem(page, 'drawer-history');
-  await page.getByTestId('history-date').fill('2026-12-04');
-  await expect(page.getByText('1. 12 · Hino 1', { exact: true })).toHaveCount(1);
+  await pickDate(page, 'history-date', '2026-12-04');
+  await expect(page.getByText('Hino 12', { exact: true })).toHaveCount(1);
+});
+
+test('Drawer sits on the left, overlays on mobile, stays permanent on desktop, closes after navigation and Escape returns focus', async ({ page }) => {
+  const drawerX = async (testId) => (await page.getByTestId(testId).boundingBox())?.x ?? null;
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  await enterCongregation(page, { name: 'Drawer Responsivo', congregation: fixtureCongregation });
+  await expect(page).toHaveURL(/\/history$/);
+
+  // Mobile: the drawer opens from the left edge and closes after navigating.
+  await page.getByTestId('open-drawer').click();
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
+  await page.getByTestId('drawer-rehearsal').click();
+  await expect(page).toHaveURL(/\/rehearsal$/);
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? 0).toBeLessThan(0);
+
+  // Escape closes and returns focus to the trigger on web.
+  await page.getByTestId('open-drawer').click();
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('open-drawer')).toBeFocused();
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? 0).toBeLessThan(0);
+
+  // Medium keeps the overlay drawer.
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? 0).toBeLessThan(0);
+  await page.getByTestId('open-drawer').click();
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press('Escape');
+
+  // Expanded: persistent sidebar without opening it, still on the left.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
+
+  // Every entry for the reader role survives at both ends of the width range.
+  const readerEntries = ['drawer-history', 'drawer-rehearsal', 'drawer-analytics', 'drawer-request-access', 'drawer-account', 'drawer-leave'];
+  for (const testId of readerEntries) await expect(page.getByTestId(testId)).toHaveCount(1);
+  await expect(page.getByTestId('drawer-launch')).toHaveCount(0);
+  await expect(page.getByTestId('drawer-members')).toHaveCount(0);
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.getByTestId('open-drawer').click();
+  await expect.poll(async () => (await drawerX('drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
+  for (const testId of readerEntries) await expect(page.getByTestId(testId)).toHaveCount(1);
 });
 
 test('Two writable sessions append concurrently with unique ordered performances', async ({ browser }) => {
@@ -539,7 +631,7 @@ test('Two writable sessions append concurrently with unique ordered performances
     await openDrawerItem(page, 'drawer-launch');
   }
   for (const [page, song, position] of [[first, '31', 'hymn_1'], [second, '32', 'hymn_2']]) {
-    await page.getByTestId('service-date').fill('2026-12-05');
+    await pickDate(page, 'service-date', '2026-12-05');
     await page.getByTestId('service-type-trigger').click();
     await page.getByTestId('service-type-official').click();
     await page.getByTestId('position-trigger').click();
@@ -553,12 +645,13 @@ test('Two writable sessions append concurrently with unique ordered performances
 
   for (const page of [first, second]) {
     await openDrawerItem(page, 'drawer-history');
-    await page.getByTestId('history-date').fill('2026-12-05');
-    const rows = page.getByText(/^[12]\. (31|32) · Hino [12]$/);
+    await pickDate(page, 'history-date', '2026-12-05');
+    const rows = page.getByText(/^Hino (31|32)$/);
     await expect.poll(async () => rows.allTextContents()).toHaveLength(2);
-    const history = await rows.allTextContents();
-    expect(history.map((row) => Number(row.match(/^(\d+)/)?.[1])).sort()).toEqual([1, 2]);
-    expect(history.map((row) => row.match(/\. (\d+) /)?.[1]).sort()).toEqual(['31', '32']);
+    // The rows render in ordinal order: the concurrent appends must not duplicate or reorder.
+    expect(await rows.allTextContents()).toEqual(['Hino 31', 'Hino 32']);
+    await expect(page.getByText('Posição 1', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Posição 2', { exact: true })).toHaveCount(1);
   }
   await firstContext.close();
   await secondContext.close();

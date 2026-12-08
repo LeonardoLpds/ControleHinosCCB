@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from '@/components/ui/typography';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import * as Linking from 'expo-linking';
@@ -7,7 +8,8 @@ import { useSession } from '@/context/session-context';
 import { initialRoute } from '@/lib/rbac';
 import { extractInviteCode } from '@/lib/invites';
 import { supabase } from '@/lib/supabase';
-import { Button, Field, Heading, Notice, Page } from '@/components/ui-kit';
+import { Button, ListRow, Notice, Page, TextField } from '@/components/kit';
+import { HomeTitle } from '@/components/home-title';
 import { RedeemInviteModal } from '@/components/redeem-invite-modal';
 import { SignInModal } from '@/components/account-modals';
 
@@ -79,17 +81,17 @@ export default function InicialScreen() {
   }, [inviteFromUrl]);
 
   if (!configured) {
-    return <Page>
-      <Heading>Controle de Hinos</Heading>
-      <Text style={styles.body}>
+    return <Page width="home" center edges={['top', 'bottom']}>
+      <HomeTitle />
+      <Text className="text-[15px] leading-[22px] text-text">
         Configure um projeto Supabase e as variáveis EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (ou a chave anon legada EXPO_PUBLIC_SUPABASE_ANON_KEY) para iniciar. As chaves publishable e anon são públicas e apropriadas para o cliente com RLS; nunca use service_role.
       </Text>
-      <Text style={styles.caption}>Consulte docs/PILOT.md para migrations e validação local.</Text>
+      <Text className="text-[14px] text-textSecondary">Consulte docs/PILOT.md para migrations e validação local.</Text>
     </Page>;
   }
 
   if (!ready) {
-    return <Page><Heading>Controle de Hinos</Heading><ActivityIndicator color="#235a45" /></Page>;
+    return <Page width="home" center edges={['top', 'bottom']}><HomeTitle /><ActivityIndicator colorClassName="text-accent" /></Page>;
   }
 
   if (session && membership) return <Redirect href={initialRoute(role) as Href} />;
@@ -137,50 +139,52 @@ export default function InicialScreen() {
     }
   }
 
-  return <Page>
-    <View style={styles.form}>
-      <Heading>Controle de Hinos</Heading>
-      {message ? <Notice>{message}</Notice> : null}
-      <Field
-        label="Nome"
-        testID="initial-name-input"
-        value={name}
-        onChangeText={setName}
-        autoCapitalize="words"
-        textContentType="name"
+  return <Page width="home" center edges={['top', 'bottom']}>
+    <HomeTitle />
+    {message ? <Notice>{message}</Notice> : null}
+    <TextField
+      label="Nome"
+      testID="initial-name-input"
+      value={name}
+      onChangeText={setName}
+      autoCapitalize="words"
+      textContentType="name"
+    />
+    <TextField
+      label="Comum Congregação"
+      testID="initial-congregation-input"
+      value={congregationQuery}
+      onChangeText={changeCongregation}
+      autoCapitalize="words"
+      autoCorrect={false}
+    />
+    {suggestions.length ? <View testID="congregation-suggestions">
+      {suggestions.map((item, index) => <ListRow
+        key={item.id}
+        testID={`congregation-suggestion-${item.id}`}
+        title={item.name}
+        subtitle={item.city ?? undefined}
+        divider={index > 0}
+        onPress={() => selectSuggestion(item)}
+      />)}
+    </View> : null}
+    <Button label="Entrar" testID="initial-enter-button" onPress={() => void enter()} />
+    {submitting || busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
+    <View className="mt-1 flex-row justify-between">
+      <Button
+        label="Já tenho conta"
+        variant="text"
+        testID="initial-have-account"
+        onPress={() => setPanel(panel === 'account' ? null : 'account')}
       />
-      <Field
-        label="Comum Congregação"
-        testID="initial-congregation-input"
-        value={congregationQuery}
-        onChangeText={changeCongregation}
-        autoCapitalize="words"
-        autoCorrect={false}
+      <Button
+        label="Entrar com convite"
+        variant="text"
+        testID="initial-invite"
+        onPress={() => { setInviteAutoAccept(false); setInviteOpen(true); }}
       />
-      {suggestions.length ? <View style={styles.suggestions}>
-        {suggestions.map((item) => <Pressable
-          key={item.id}
-          testID={`congregation-suggestion-${item.id}`}
-          accessibilityRole="button"
-          onPress={() => selectSuggestion(item)}
-          style={styles.suggestion}
-        >
-          <Text style={styles.suggestionName}>{item.name}</Text>
-          {item.city ? <Text style={styles.suggestionCity}>{item.city}</Text> : null}
-        </Pressable>)}
-      </View> : null}
-      <Button label="Entrar" testID="initial-enter-button" onPress={() => void enter()} />
-      {submitting || busy ? <ActivityIndicator color="#235a45" /> : null}
-      <View style={styles.links}>
-        <Pressable testID="initial-have-account" accessibilityRole="button" onPress={() => setPanel(panel === 'account' ? null : 'account')}>
-          <Text style={styles.link}>Já tenho conta</Text>
-        </Pressable>
-        <Pressable testID="initial-invite" accessibilityRole="button" onPress={() => { setInviteAutoAccept(false); setInviteOpen(true); }}>
-          <Text style={styles.link}>Entrar com convite</Text>
-        </Pressable>
-      </View>
-      {panel === 'account' ? <SignInModal visible onClose={() => setPanel(null)} /> : null}
     </View>
+    {panel === 'account' ? <SignInModal visible onClose={() => setPanel(null)} /> : null}
     {inviteOpen ? <RedeemInviteModal
       visible
       autoAccept={inviteAutoAccept}
@@ -190,15 +194,3 @@ export default function InicialScreen() {
     /> : null}
   </Page>;
 }
-
-const styles = StyleSheet.create({
-  form: { gap: 12, marginTop: 96 },
-  body: { color: '#27352e', fontSize: 15, lineHeight: 22 },
-  caption: { color: '#64736a', fontSize: 14 },
-  suggestions: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e0e5de', overflow: 'hidden' },
-  suggestion: { paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: 1, borderTopColor: '#eef1ed', gap: 2 },
-  suggestionName: { color: '#183d30', fontSize: 15, fontWeight: '600' },
-  suggestionCity: { color: '#64736a', fontSize: 13 },
-  links: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4, marginTop: 4 },
-  link: { color: '#235a45', fontSize: 13, fontWeight: '600' },
-});
