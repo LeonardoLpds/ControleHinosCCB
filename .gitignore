@@ -49,3 +49,6 @@ supabase/.branches/
 supabase/.temp/
 playwright-report/
 test-results/
+
+# impeccable local overrides
+.impeccable/config.local.json
