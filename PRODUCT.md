@@ -21,6 +21,7 @@ Registro compartilhado em tempo real por Comum Congregação, com entrada rápid
 ## Operating Context
 
 - Uso durante o culto, em Android e PWA, com uma mão e pouco tempo.
+- Tela de lançamento: teclado numérico embutido, número sempre com 3 dígitos (001, 020, 123), posição litúrgica à direita do tipo de culto, última execução em destaque no rodapé.
 - Navegação por papel: `escrita`/`admin` começam no lançamento rápido; `leitura` começa no histórico.
 - Tipos de culto: Oficial, Reunião de Jovens e Menores, Santa Ceia.
 - Posições litúrgicas: silêncio, hinos 1 a 6, encerramento, extra.
@@ -42,6 +43,8 @@ Registro compartilhado em tempo real por Comum Congregação, com entrada rápid
 
 Nome: **Controle de Hinos CCB**; nome curto: **Hinos CCB**. Vocabulário de domínio definido em `GLOSSARY.md` (Hino, Coro, Culto, Execução, Comum Congregação, Papel de acesso).
 
+Identidade visual: monochrome, tipográfica e plana, na direção "quadro de hinos" documentada em `DESIGN.md`. Uma tinta sobre papel, raio zero, números como protagonistas, labels minúsculas em caixa alta e teclado numérico embutido.
+
 ## Evidence on Hand
 
 - Documentação real: `README.md`, `GLOSSARY.md`, `docs/PLAN.md`, `docs/PILOT.md`, especificação de UX com wireframes (`docs/especifica_o_de_ux_fluxos_e_wireframes_controle_de_hinos_ccb.md`), ADRs 0001–0005.
@@ -58,4 +61,4 @@ Nome: **Controle de Hinos CCB**; nome curto: **Hinos CCB**. Vocabulário de dom�
 
 ## Accessibility & Inclusion
 
-Operação durante o culto com uma mão e pouco tempo: alvos de toque grandes, alto contraste e poucos passos. Nenhum requisito formal de leitor de tela confirmado além do padrão da plataforma. Idioma pt-BR.
+Operação durante o culto com uma mão e pouco tempo: alvos de toque grandes, alto contraste e poucos passos. O teclado numérico embutido garante alvos grandes e evita o teclado do aparelho; o número sempre em 3 dígitos reduz erro de leitura. Nenhum requisito formal de leitor de tela confirmado além do padrão da plataforma. Idioma pt-BR.
