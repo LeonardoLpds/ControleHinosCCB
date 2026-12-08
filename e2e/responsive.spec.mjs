@@ -88,8 +88,10 @@ for (const viewport of viewports) {
     await expect(page.getByTestId('service-type-trigger')).toBeEnabled();
     await expect(page.getByTestId('position-trigger')).toBeEnabled();
     await expect(page.getByTestId('song-input')).toBeEditable();
-    await expect(page.getByTestId('submit-performance')).toBeEnabled();
+    await expect(page.getByTestId('submit-performance')).toBeDisabled();
     await selectFirstDay(page, 'service-date');
+    await page.getByTestId('song-input').fill('12');
+    await expect(page.getByTestId('submit-performance')).toBeEnabled();
     await expectNoHorizontalOverflow(page, 'Lançar Hinos');
 
     // Drawer: hidden off-screen on compact/medium until opened, always on the

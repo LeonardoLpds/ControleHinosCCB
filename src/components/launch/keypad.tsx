@@ -4,7 +4,10 @@ import { Text } from '@/components/ui/typography';
 export type KeypadProps = {
   /** Receives `1`–`9`, `0`, `del` or `ok`. */
   onKey: (key: string) => void;
+  /** Turns every key off, e.g. while a draft is pending. */
   disabled?: boolean;
+  /** Turns only OK off, e.g. while the number is empty or invalid. */
+  okDisabled?: boolean;
 };
 
 const rows = [
@@ -32,7 +35,7 @@ function keyLabel(key: string) {
  * The 3×4 launch keypad: digits, delete and OK. Every key keeps a 44 point
  * target and a required accessible name.
  */
-export function Keypad({ onKey, disabled = false }: KeypadProps) {
+export function Keypad({ onKey, disabled = false, okDisabled = false }: KeypadProps) {
   return (
     <View>
       {rows.map((row) => (
@@ -40,19 +43,20 @@ export function Keypad({ onKey, disabled = false }: KeypadProps) {
           {row.map((key) => {
             const isOk = key === 'ok';
             const isDelete = key === 'del';
+            const keyDisabled = disabled || (isOk && okDisabled);
             return (
               <Pressable
                 key={key}
                 testID={keyTestID(key)}
                 accessibilityRole="button"
                 accessibilityLabel={keyLabel(key)}
-                accessibilityState={{ disabled }}
-                disabled={disabled}
+                accessibilityState={{ disabled: keyDisabled }}
+                disabled={keyDisabled}
                 onPress={() => onKey(key)}
                 className={[
                   'h-[66px] min-h-11 min-w-11 flex-1 items-center justify-center',
                   isOk ? 'bg-ink active:opacity-80' : 'active:bg-paperSoft',
-                  disabled ? 'opacity-40' : '',
+                  keyDisabled ? 'opacity-40' : '',
                 ].join(' ')}
               >
                 <Text

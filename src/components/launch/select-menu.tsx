@@ -1,5 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/typography';
+import { RollingText } from './rolling-text';
 
 export type SelectOption = {
   value: string;
@@ -19,6 +20,8 @@ export type SelectMenuProps = {
   panelTestID?: string;
   /** Keeps the panel wide enough for long option labels. */
   panelMinWidth?: number;
+  /** Rolls the selected label upward when it changes. */
+  animateValue?: boolean;
 };
 
 /**
@@ -36,6 +39,7 @@ export function SelectMenu({
   triggerTestID,
   panelTestID,
   panelMinWidth,
+  animateValue = false,
 }: SelectMenuProps) {
   const selected = options.find((option) => option.value === value);
   const selectedLabel = selected?.label ?? value;
@@ -57,13 +61,23 @@ export function SelectMenu({
           {label}
         </Text>
         <View className="flex-row items-center gap-2">
-          <Text
-            numberOfLines={1}
-            className="shrink text-[15px] text-ink"
-            style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500' }}
-          >
-            {selectedLabel}
-          </Text>
+          {animateValue ? (
+            <RollingText
+              testID={triggerTestID ? `${triggerTestID}-value` : undefined}
+              value={selectedLabel}
+              containerClassName="shrink"
+              textClassName="text-[15px] text-ink"
+              textStyle={{ fontFamily: 'SpaceGrotesk', fontWeight: '500' }}
+            />
+          ) : (
+            <Text
+              numberOfLines={1}
+              className="shrink text-[15px] text-ink"
+              style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500' }}
+            >
+              {selectedLabel}
+            </Text>
+          )}
           <Text
             aria-hidden
             className="text-[12px] text-inkMuted"

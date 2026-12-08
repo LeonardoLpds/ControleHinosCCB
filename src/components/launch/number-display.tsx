@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
+import { Animated, Easing, View } from 'react-native';
 import { Text } from '@/components/ui/typography';
+import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { toDisplay } from './number';
 
 /** Height of one digit slot, in points. */
@@ -18,24 +19,6 @@ const digitStyle = {
   width: '100%' as const,
 };
 
-function useReduceMotion() {
-  const [reduceMotion, setReduceMotion] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (active) setReduceMotion(enabled);
-    });
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => {
-      active = false;
-      subscription.remove();
-    };
-  }, []);
-
-  return reduceMotion;
-}
-
 type SlotProps = {
   digit: string;
   index: number;
@@ -43,9 +26,10 @@ type SlotProps = {
   stagger: number;
   reduced: boolean;
   ghost: boolean;
+  invalid: boolean;
 };
 
-function DigitSlot({ digit, index, duration, stagger, reduced, ghost }: SlotProps) {
+function DigitSlot({ digit, index, duration, stagger, reduced, ghost, invalid }: SlotProps) {
   const [translateY] = useState(() => new Animated.Value(0));
   const target = useRef(digit);
   const [resting, setResting] = useState(digit);
@@ -80,7 +64,7 @@ function DigitSlot({ digit, index, duration, stagger, reduced, ghost }: SlotProp
     return () => animation.stop();
   }, [digit, duration, index, reduced, stagger, translateY]);
 
-  const color = ghost ? 'text-inkGhost' : 'text-ink';
+  const color = ghost ? 'text-inkGhost' : invalid ? 'text-danger' : 'text-ink';
 
   return (
     <View className="h-[116px] overflow-hidden">
@@ -114,22 +98,51 @@ export type NumberDisplayProps = {
   duration?: number;
   /** Extra delay per slot, applied units first. */
   stagger?: number;
+  /** Paints the digits with the danger token. */
+  invalid?: boolean;
+  /** Changing it triggers a short horizontal shake; the first render stays still. */
+  shakeKey?: number;
 };
 
 /**
  * Three fixed digit slots that roll upward when the value changes. The slot
  * height never changes, so the surrounding layout stays still.
  */
-export function NumberDisplay({ value, testID, duration = 240, stagger = 40 }: NumberDisplayProps) {
+export function NumberDisplay({
+  value,
+  testID,
+  duration = 240,
+  stagger = 40,
+  invalid = false,
+  shakeKey = 0,
+}: NumberDisplayProps) {
   const reduced = useReduceMotion();
   const digits = toDisplay(value);
+  const [translateX] = useState(() => new Animated.Value(0));
+  const lastShake = useRef(shakeKey);
+
+  useEffect(() => {
+    if (shakeKey === lastShake.current) return;
+    lastShake.current = shakeKey;
+    if (reduced) return;
+    translateX.stopAnimation();
+    translateX.setValue(0);
+    Animated.sequence([
+      Animated.timing(translateX, { toValue: -8, duration: 40, useNativeDriver: true }),
+      Animated.timing(translateX, { toValue: 8, duration: 60, useNativeDriver: true }),
+      Animated.timing(translateX, { toValue: -6, duration: 60, useNativeDriver: true }),
+      Animated.timing(translateX, { toValue: 6, duration: 60, useNativeDriver: true }),
+      Animated.timing(translateX, { toValue: 0, duration: 60, useNativeDriver: true }),
+    ]).start();
+  }, [reduced, shakeKey, translateX]);
 
   return (
-    <View
+    <Animated.View
       testID={testID}
       accessibilityRole="text"
       accessibilityLabel={`Número ${digits.join('')}`}
       className="flex-row justify-center"
+      style={{ transform: [{ translateX }] }}
     >
       {digits.map((digit, index) => (
         <DigitSlot
@@ -140,8 +153,9 @@ export function NumberDisplay({ value, testID, duration = 240, stagger = 40 }: N
           stagger={stagger}
           reduced={reduced}
           ghost={value === ''}
+          invalid={invalid}
         />
       ))}
-    </View>
+    </Animated.View>
   );
 }

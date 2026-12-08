@@ -32,6 +32,7 @@ import { DateField } from '@/components/date-field';
 import { Keypad } from '@/components/launch/keypad';
 import { NumberDisplay } from '@/components/launch/number-display';
 import { SelectMenu } from '@/components/launch/select-menu';
+import { RollingText } from '@/components/launch/rolling-text';
 import { appendDigit, removeDigit } from '@/components/launch/number';
 import { Button, TextField } from '@/components/kit';
 
@@ -43,20 +44,19 @@ const newKey = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch
 });
 
 export default function LaunchScreen() {
-  const { role, message, appendSong, services, performances } = useSession();
+  const { role, appendSong, services, performances } = useSession();
   const [serviceDate, setServiceDate] = useState(todayIso);
   const [serviceType, setServiceType] = useState<ServiceType>('official');
   const [position, setPosition] = useState<Position>('silence');
   const [songKind, setSongKind] = useState<SongKind>('hymn');
   const [songInput, setSongInput] = useState('');
-  const [validationError, setValidationError] = useState('');
+  const [shakeKey, setShakeKey] = useState(0);
   const [draft, setDraft] = useState<PerformanceSubmission | null>(null);
   const [openMenu, setOpenMenu] = useState<'service' | 'position' | null>(null);
   const [thisServiceSheetOpen, setThisServiceSheetOpen] = useState(false);
   const [rehearsalTarget, setRehearsalTarget] = useState<RehearsalPerformance | null>(null);
   const [rehearsalReason, setRehearsalReason] = useState('');
   const [rehearsalError, setRehearsalError] = useState('');
-  const [rehearsalConfirmation, setRehearsalConfirmation] = useState('');
   const [savingRehearsal, setSavingRehearsal] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
   const inputRef = useRef<TextInputInstance>(null);
@@ -79,12 +79,6 @@ export default function LaunchScreen() {
     return () => cancelAnimationFrame(frame);
   }, [focusRequest]);
 
-  useEffect(() => {
-    if (!rehearsalConfirmation) return;
-    const timer = setTimeout(() => setRehearsalConfirmation(''), 4000);
-    return () => clearTimeout(timer);
-  }, [rehearsalConfirmation]);
-
   // The dropdown closes on Escape on the web, like the reference design.
   useEffect(() => {
     if (Platform.OS !== 'web' || !openMenu) return;
@@ -100,6 +94,9 @@ export default function LaunchScreen() {
     ? servicePerformances[servicePerformances.length - 1]
     : null;
   const lastCode = lastPerformance ? formatRehearsalBadge(lastPerformance.kind, lastPerformance.number) : null;
+  const hasNumber = songInput.trim().length > 0;
+  const invalidNumber = hasNumber && !validateSongRange(songKind, Number(songInput));
+  const canSubmit = hasNumber && !invalidNumber;
 
   if (!canWrite(role)) return <Redirect href={'/(app)/history' as Href} />;
 
@@ -120,26 +117,30 @@ export default function LaunchScreen() {
   function selectSongKind(value: SongKind) {
     setSongKind(value);
     setSongInput('');
-    setValidationError('');
     focusInput();
   }
 
   function appendSuccess(submission: PerformanceSubmission) {
     setDraft(null);
     setSongInput('');
-    setValidationError('');
     setPosition(getNextPosition(submission.position));
     focusInput();
+  }
+
+  /** Keeps the display and OK in sync with a new typed value. */
+  function updateSongInput(next: string) {
+    setSongInput(next);
+    if (next.trim() && !validateSongRange(songKind, Number(next))) {
+      setShakeKey((current) => current + 1);
+    }
   }
 
   function submit() {
     const number = Number(songInput);
     if (!songInput.trim() || !validateSongRange(songKind, number)) {
-      setValidationError(songKind === 'hymn' ? 'Use um Hino de 1 a 480.' : 'Use um Coro de 1 a 6.');
       focusInput();
       return;
     }
-    setValidationError('');
     const submission = createPerformanceSubmission(
       formatSongCode(songKind, number),
       newKey(),
@@ -170,11 +171,11 @@ export default function LaunchScreen() {
     }
     if (key === 'del') {
       setSongInput((current) => removeDigit(current));
-      setValidationError('');
       return;
     }
-    setSongInput((current) => appendDigit(current, key, songKind === 'hymn' ? 3 : 1));
-    setValidationError('');
+    const next = appendDigit(songInput, key, songKind === 'hymn' ? 3 : 1);
+    if (next === songInput) return;
+    updateSongInput(next);
   }
 
   function openRehearsalSheet() {
@@ -204,7 +205,6 @@ export default function LaunchScreen() {
       .then(() => {
         setRehearsalTarget(null);
         setRehearsalReason('');
-        setRehearsalConfirmation(`Marcado para ensaio: ${formatRehearsalBadge(target.kind, target.number)}.`);
         focusInput();
       })
       .catch((error: unknown) => {
@@ -284,6 +284,7 @@ export default function LaunchScreen() {
               triggerTestID="position-trigger"
               panelTestID="position-sheet"
               panelMinWidth={190}
+              animateValue
             />
           </View>
         </View>
@@ -328,15 +329,16 @@ export default function LaunchScreen() {
           </View>
 
           <View className="relative w-full items-center">
-            <NumberDisplay value={songInput} />
+            <NumberDisplay value={songInput} invalid={invalidNumber} shakeKey={shakeKey} />
             {/* Campo acessível e alvo do e2e: o teclado do aparelho nunca abre. */}
             <TextInput
               ref={inputRef}
               testID="song-input"
               value={songInput}
               onChangeText={(text) => {
-                setSongInput(text.replace(/\D/g, ''));
-                setValidationError('');
+                const next = text.replace(/\D/g, '');
+                if (next === songInput) return;
+                updateSongInput(next);
               }}
               onSubmitEditing={submit}
               keyboardType="number-pad"
@@ -349,24 +351,6 @@ export default function LaunchScreen() {
               className="absolute h-px w-px opacity-0"
             />
           </View>
-
-          {validationError ? (
-            <Text accessibilityRole="alert" testID="song-validation-error" className="text-[14px] font-medium text-ink">
-              {validationError}
-            </Text>
-          ) : null}
-
-          {message ? (
-            <Text className="text-center text-[11px] text-inkMuted" style={{ fontFamily: 'Archivo' }}>
-              {message}
-            </Text>
-          ) : null}
-
-          {rehearsalConfirmation ? (
-            <Text accessibilityRole="alert" testID="rehearsal-confirmation" className="text-center text-[11px] text-ink">
-              {rehearsalConfirmation}
-            </Text>
-          ) : null}
 
           {draft ? (
             <View className="w-full items-center gap-1">
@@ -385,7 +369,7 @@ export default function LaunchScreen() {
           ) : null}
         </ScrollView>
 
-        <Keypad onKey={handleKey} disabled={Boolean(draft)} />
+        <Keypad onKey={handleKey} disabled={Boolean(draft)} okDisabled={!canSubmit} />
 
         {/* Rodapé: último lançado do culto e atalho de ensaio. */}
         <View className="h-11 flex-row items-center justify-between">
@@ -403,12 +387,12 @@ export default function LaunchScreen() {
               NESTE CULTO
             </Text>
             {lastCode ? (
-              <Text
-                className="text-[9px] text-inkMuted"
-                style={{ fontFamily: 'Archivo', fontWeight: '500', letterSpacing: 1.5 }}
-              >
-                · {lastCode}
-              </Text>
+              <RollingText
+                testID="neste-culto-last"
+                value={`· ${lastCode}`}
+                textClassName="text-[9px] text-inkMuted"
+                textStyle={{ fontFamily: 'Archivo', fontWeight: '500', letterSpacing: 1.5 }}
+              />
             ) : null}
             <Text className="text-[9px] text-inkMuted">›</Text>
           </Pressable>

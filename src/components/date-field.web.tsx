@@ -36,7 +36,7 @@ const dayPickerClassNames = {
   focused: styles.focused,
 } satisfies Partial<ClassNames>;
 
-export function DateField({ value, onChange, label, min, max, testID }: DateFieldProps) {
+export function DateField({ value, onChange, label, min, max, testID, variant = 'default' }: DateFieldProps) {
   // Static render (web export) defaults to the desktop calendar; the device
   // check only runs in the browser.
   const [usesDevicePicker, setUsesDevicePicker] = useState(false);
@@ -53,10 +53,13 @@ export function DateField({ value, onChange, label, min, max, testID }: DateFiel
 
   const display = dateFieldDisplay(value, label);
   const accessibleName = dateFieldAccessibleName(value, label);
+  const triggerClass = variant === 'plain'
+    ? `${styles.trigger} ${styles.triggerPlain}`
+    : `${styles.trigger} ${styles.triggerDefault}`;
 
   if (usesDevicePicker) {
     return (
-      <label className={styles.trigger} data-testid={testID}>
+      <label className={triggerClass} data-testid={testID}>
         <span>{display}</span>
         <input
           className={styles.nativeInput}
@@ -88,7 +91,7 @@ export function DateField({ value, onChange, label, min, max, testID }: DateFiel
     <>
       <button
         type="button"
-        className={styles.trigger}
+        className={triggerClass}
         data-testid={testID}
         aria-label={accessibleName}
         aria-haspopup="dialog"
@@ -99,6 +102,7 @@ export function DateField({ value, onChange, label, min, max, testID }: DateFiel
       <dialog ref={dialogRef} className={styles.dialog} aria-label={label ?? 'Selecionar data'}>
         <DayPicker
           mode="single"
+          required
           selected={isoToDate(value) ?? undefined}
           onSelect={(date) => {
             if (!date) return;

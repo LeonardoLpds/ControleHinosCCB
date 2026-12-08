@@ -7,18 +7,18 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { SpaceGrotesk_400Regular } from '@expo-google-fonts/space-grotesk/400Regular';
 import { SpaceGrotesk_500Medium } from '@expo-google-fonts/space-grotesk/500Medium';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Redirect, Stack, ThemeProvider, usePathname } from 'expo-router';
+import { DarkTheme, DefaultTheme, Redirect, Stack, ThemeProvider as NavigationThemeProvider, usePathname } from 'expo-router';
 import type { Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
 import { SessionProvider, useSession } from '@/context/session-context';
+import { ThemeProvider, useTheme } from '@/context/theme-context';
 import { resolveAccess } from '@/lib/rbac';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
-  const colorScheme = useColorScheme();
+  const { theme } = useTheme();
   const { ready, role } = useSession();
   const pathname = usePathname();
   const redirect = ready ? resolveAccess(role, pathname) : null;
@@ -26,9 +26,9 @@ function RootNavigator() {
   if (redirect) return <Redirect href={redirect as Href} />;
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <NavigationThemeProvider value={theme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack screenOptions={{ headerShown: false }} />
-    </ThemeProvider>
+    </NavigationThemeProvider>
   );
 }
 
@@ -65,8 +65,10 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   return (
-    <SessionProvider>
-      <RootNavigator />
-    </SessionProvider>
+    <ThemeProvider>
+      <SessionProvider>
+        <RootNavigator />
+      </SessionProvider>
+    </ThemeProvider>
   );
 }
