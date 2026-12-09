@@ -164,6 +164,8 @@ export type IconButtonProps = {
   fallback?: ReactNode;
   disabled?: boolean;
   testID?: string;
+  /** Dense row variant: 32×28 target with a 15px symbol. */
+  compact?: boolean;
 };
 
 export function IconButton({
@@ -173,6 +175,7 @@ export function IconButton({
   fallback,
   disabled = false,
   testID,
+  compact = false,
 }: IconButtonProps) {
   const focus = useFocusOutline();
   const text = useCSSVariable('--color-text') as string | undefined;
@@ -189,14 +192,14 @@ export function IconButton({
       onBlur={focus.onBlur}
       style={focus.outline}
       className={cx(
-        'h-11 w-11 items-center justify-center rounded-control',
+        compact ? 'h-8 w-7 items-center justify-center' : 'h-11 w-11 items-center justify-center rounded-control',
         'bg-transparent active:bg-surfaceMuted',
         disabled && 'opacity-50',
       )}
     >
       <SymbolView
         name={icon}
-        size={22}
+        size={compact ? 15 : 22}
         tintColor={text}
         fallback={fallback}
         accessible={false}
@@ -393,6 +396,53 @@ export function Chip({
       )}
     >
       <Text className={cx('text-[13px] font-semibold', selected ? 'text-onAccent' : 'text-text')}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Option                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export type OptionProps = {
+  label: string;
+  onPress: () => void;
+  selected?: boolean;
+  testID?: string;
+  accessibilityLabel?: string;
+};
+
+/** Text-only filter/choice: a square marker plus a tiny uppercase label. */
+export function Option({
+  label,
+  onPress,
+  selected = false,
+  testID,
+  accessibilityLabel,
+}: OptionProps) {
+  const focus = useFocusOutline();
+
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      onFocus={focus.onFocus}
+      onBlur={focus.onBlur}
+      style={focus.outline}
+      className="min-h-11 flex-row items-center gap-1.5"
+    >
+      <View className={cx('h-1 w-1', selected ? 'bg-accent' : 'bg-transparent')} />
+      <Text
+        className={cx(
+          'text-[9px] uppercase tracking-[1.2px]',
+          selected ? 'font-bold text-text' : 'font-medium text-textSecondary',
+        )}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
