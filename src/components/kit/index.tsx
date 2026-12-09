@@ -357,51 +357,6 @@ export function ListRow({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Chip                                                                       */
-/* -------------------------------------------------------------------------- */
-
-export type ChipProps = {
-  label: string;
-  onPress: () => void;
-  selected?: boolean;
-  disabled?: boolean;
-  testID?: string;
-  accessibilityLabel?: string;
-};
-
-export function Chip({
-  label,
-  onPress,
-  selected = false,
-  disabled = false,
-  testID,
-  accessibilityLabel,
-}: ChipProps) {
-  const focus = useFocusOutline();
-
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      onFocus={focus.onFocus}
-      onBlur={focus.onBlur}
-      style={focus.outline}
-      className={cx(
-        'min-h-11 flex-row items-center justify-center rounded-pill border px-3 py-1.5',
-        selected ? 'border-accent bg-accent' : 'border-borderStrong bg-surface active:bg-accentSoft',
-        disabled && 'opacity-50',
-      )}
-    >
-      <Text className={cx('text-[13px] font-semibold', selected ? 'text-onAccent' : 'text-text')}>{label}</Text>
-    </Pressable>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
 /* Option                                                                     */
 /* -------------------------------------------------------------------------- */
 
