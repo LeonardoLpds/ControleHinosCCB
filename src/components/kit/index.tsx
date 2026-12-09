@@ -190,6 +190,7 @@ export function IconButton({
       onPress={onPress}
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
+      hitSlop={compact ? 8 : undefined}
       style={focus.outline}
       className={cx(
         compact ? 'h-8 w-7 items-center justify-center' : 'h-11 w-11 items-center justify-center rounded-control',

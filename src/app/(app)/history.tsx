@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { Text } from '@/components/ui/typography';
+import { Text, TextInput } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import type { Performance } from '@/context/session-context';
 import type { Position, ServiceType, SongKind } from '@/lib/domain';
@@ -23,6 +23,8 @@ import { runRpc } from '@/lib/rpc';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
+import { SelectMenu } from '@/components/launch/select-menu';
+import { SongKindTabs } from '@/components/launch/song-kind-tabs';
 import { Button, IconButton, Notice, Option, Page, TextField, useFocusOutline } from '@/components/kit';
 
 type HistoryTarget = Pick<Performance, 'id' | 'kind' | 'number' | 'position'>;
@@ -70,6 +72,7 @@ export default function HistoryScreen() {
   const [editKind, setEditKind] = useState<SongKind>('hymn');
   const [editNumber, setEditNumber] = useState('');
   const [editPosition, setEditPosition] = useState<Position>('silence');
+  const [editPositionOpen, setEditPositionOpen] = useState(false);
   const [editError, setEditError] = useState('');
 
   const [rehearsalTarget, setRehearsalTarget] = useState<HistoryTarget | null>(null);
@@ -100,17 +103,38 @@ export default function HistoryScreen() {
     void run(() => supabase!.from('services').delete().eq('id', serviceId), 'Culto removido.');
   }
 
+  // Closes the position dropdown on Escape before the sheet's own handler
+  // (window capture runs first and marks the event as handled).
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !editPositionOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setEditPositionOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [editPositionOpen]);
+
   function openEdit(item: HistoryTarget) {
     setEditing(item);
     setEditKind(item.kind);
     setEditNumber(String(item.number));
     setEditPosition(item.position);
+    setEditPositionOpen(false);
     setEditError('');
   }
 
   function closeEdit() {
     setEditing(null);
+    setEditPositionOpen(false);
     setEditError('');
+  }
+
+  function selectEditKind(kind: SongKind) {
+    setEditKind(kind);
+    setEditError('');
+    if (editNumber.trim() && !validateSongRange(kind, Number(editNumber))) setEditNumber('');
   }
 
   function saveEdit() {
@@ -252,40 +276,31 @@ export default function HistoryScreen() {
     </View> : null}
 
     <BottomSheet visible={editing !== null} onClose={closeEdit} title="Corrigir execução" testID="history-edit-sheet">
-      <View className="flex-row flex-wrap gap-4">
-        {([['hymn', 'Hino'], ['chorus', 'Coro']] as const).map(([value, label]) => (
-          <Option
-            key={value}
-            label={label}
-            testID={`history-edit-kind-${value}`}
-            selected={editKind === value}
-            onPress={() => { setEditKind(value); setEditNumber(''); setEditError(''); }}
-          />
-        ))}
-      </View>
-      <TextField
-        label={editKind === 'hymn' ? 'Hino (1 a 480)' : 'Coro (1 a 6)'}
+      <SongKindTabs kind={editKind} onChange={selectEditKind} testIDPrefix="history-edit-kind" />
+      <TextInput
         testID="history-edit-number"
+        accessibilityLabel={editKind === 'hymn' ? 'Número do hino' : 'Número do coro'}
         value={editNumber}
         onChangeText={(text) => { setEditNumber(text.replace(/\D/g, '')); setEditError(''); }}
         keyboardType="number-pad"
         inputMode="numeric"
         maxLength={editKind === 'hymn' ? 3 : 1}
+        className="text-center text-[56px] leading-[64px] text-text"
+        style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500' }}
       />
-      <View className="flex-row flex-wrap gap-4">
-        {positions.map((value) => (
-          <Option
-            key={value}
-            label={positionLabels[value]}
-            testID={`history-edit-position-${value}`}
-            selected={editPosition === value}
-            onPress={() => setEditPosition(value)}
-          />
-        ))}
-      </View>
+      <SelectMenu
+        label="Posição"
+        value={editPosition}
+        options={positions.map((value) => ({ value, label: positionLabels[value] }))}
+        open={editPositionOpen}
+        onToggle={() => setEditPositionOpen((current) => !current)}
+        onSelect={(value) => { setEditPosition(value as Position); setEditPositionOpen(false); }}
+        align="start"
+        triggerTestID="history-edit-position"
+        panelTestID="history-edit-position-panel"
+      />
       {editError ? <Text accessibilityRole="alert" testID="history-edit-error" className="text-danger text-[14px]">{editError}</Text> : null}
       <Button label="Salvar correção" testID="history-edit-save" onPress={saveEdit} />
-      <Button label="Cancelar" variant="secondary" onPress={closeEdit} />
     </BottomSheet>
 
     <BottomSheet visible={rehearsalTarget !== null} onClose={closeRehearsal} title="Marcar para ensaio" testID="history-rehearsal-sheet">
@@ -300,7 +315,6 @@ export default function HistoryScreen() {
       />
       {rehearsalError ? <Text accessibilityRole="alert" testID="history-rehearsal-error" className="text-danger text-[14px]">{rehearsalError}</Text> : null}
       <Button label="Salvar" testID="history-rehearsal-save" onPress={saveRehearsal} />
-      <Button label="Cancelar" variant="secondary" onPress={closeRehearsal} />
     </BottomSheet>
 
     <BottomSheet
@@ -313,7 +327,6 @@ export default function HistoryScreen() {
         Todas as Execuções deste Culto também serão removidas. Esta ação não pode ser desfeita.
       </Text>
       <Button label="Remover" variant="danger" testID="history-service-confirm-remove" onPress={removeService} />
-      <Button label="Cancelar" variant="secondary" onPress={() => setServiceToRemove(null)} />
     </BottomSheet>
   </Page>;
 }

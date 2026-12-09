@@ -32,6 +32,7 @@ import { DateField } from '@/components/date-field';
 import { Keypad } from '@/components/launch/keypad';
 import { NumberDisplay } from '@/components/launch/number-display';
 import { SelectMenu } from '@/components/launch/select-menu';
+import { SongKindTabs } from '@/components/launch/song-kind-tabs';
 import { RollingText } from '@/components/launch/rolling-text';
 import { appendDigit, removeDigit } from '@/components/launch/number';
 import { Button, TextField } from '@/components/kit';
@@ -296,37 +297,7 @@ export default function LaunchScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View className="h-4 flex-row items-center gap-3">
-            <Pressable
-              testID="song-kind-hymn"
-              accessibilityRole="button"
-              accessibilityState={{ selected: songKind === 'hymn' }}
-              onPress={() => selectSongKind('hymn')}
-              className="min-h-11 justify-center"
-            >
-              <Text
-                className={`text-[12px] ${songKind === 'hymn' ? 'text-ink' : 'text-inkMuted'}`}
-                style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500', letterSpacing: 2 }}
-              >
-                HINO
-              </Text>
-            </Pressable>
-            <Text className="text-[10px] text-inkMuted">/</Text>
-            <Pressable
-              testID="song-kind-chorus"
-              accessibilityRole="button"
-              accessibilityState={{ selected: songKind === 'chorus' }}
-              onPress={() => selectSongKind('chorus')}
-              className="min-h-11 justify-center"
-            >
-              <Text
-                className={`text-[12px] ${songKind === 'chorus' ? 'text-ink' : 'text-inkMuted'}`}
-                style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500', letterSpacing: 2 }}
-              >
-                CORO
-              </Text>
-            </Pressable>
-          </View>
+          <SongKindTabs kind={songKind} onChange={selectSongKind} />
 
           <View className="relative w-full items-center">
             <NumberDisplay value={songInput} invalid={invalidNumber} shakeKey={shakeKey} />
