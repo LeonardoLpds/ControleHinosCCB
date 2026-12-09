@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Text } from '@/components/ui/typography';
@@ -7,16 +7,14 @@ import { useSession } from '@/context/session-context';
 import type { Performance } from '@/context/session-context';
 import type { Position, ServiceType, SongKind } from '@/lib/domain';
 import { positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/lib/domain';
+import { formatDateBR } from '@/lib/date';
 import {
   canEditPerformance,
   canManageService,
   canMarkForRehearsal,
   canRemovePerformance,
   formatPerformanceCode,
-  formatPerformanceLabel,
   formatPerformancePosition,
-  formatPerformanceTitle,
-  formatServiceHeading,
   groupHistory,
 } from '@/lib/history';
 import { markForRehearsal } from '@/lib/rehearsal';
@@ -25,14 +23,43 @@ import { runRpc } from '@/lib/rpc';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
-import { Button, Chip, IconButton, Notice, Page, TextField } from '@/components/kit';
+import { Button, IconButton, Notice, Option, Page, TextField, useFocusOutline } from '@/components/kit';
 
 type HistoryTarget = Pick<Performance, 'id' | 'kind' | 'number' | 'position'>;
 
-const serviceTypeFilters = [
-  ['all', 'Todos'],
-  ...serviceTypes.map((value) => [value, serviceLabels[value]] as const),
-] as const;
+const serviceTypeFilters = ['all', ...serviceTypes] as const;
+
+const serviceTypeShortLabels: Record<ServiceType | 'all', string> = {
+  all: 'Todos',
+  official: 'Oficial',
+  youth: 'Jovens',
+  communion: 'Santa Ceia',
+};
+
+/** `04/12/2026` becomes `04/12`; anything else is returned unchanged. */
+function shortDate(iso: string): string {
+  const date = formatDateBR(iso);
+  return date.length === 10 ? date.slice(0, 5) : date;
+}
+
+function RemoveServiceButton({ testID, onPress }: { testID: string; onPress: () => void }) {
+  const focus = useFocusOutline();
+
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel="Remover Culto"
+      onPress={onPress}
+      onFocus={focus.onFocus}
+      onBlur={focus.onBlur}
+      style={focus.outline}
+      className="min-h-11 self-start justify-center active:opacity-60"
+    >
+      <Text className="text-[8px] uppercase tracking-[1.2px] text-textSecondary">Remover culto</Text>
+    </Pressable>
+  );
+}
 
 export default function HistoryScreen() {
   const { role, services, performances, message, busy, run, load, saveCorrection } = useSession();
@@ -49,8 +76,6 @@ export default function HistoryScreen() {
   const [rehearsalReason, setRehearsalReason] = useState('');
   const [rehearsalError, setRehearsalError] = useState('');
 
-  const [actionTarget, setActionTarget] = useState<HistoryTarget | null>(null);
-  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [serviceToRemove, setServiceToRemove] = useState<string | null>(null);
 
   const canEdit = canEditPerformance(role);
@@ -59,6 +84,9 @@ export default function HistoryScreen() {
   const canManage = canManageService(role);
 
   const groups = groupHistory(services, performances, { date: dateFilter, serviceType });
+  const executionCount = groups.reduce((total, group) => total + group.performances.length, 0);
+  const executionLabel = `${executionCount} ${executionCount === 1 ? 'execução' : 'execuções'}`;
+  const serviceCountLabel = `${groups.length} ${groups.length === 1 ? 'culto' : 'cultos'}`;
 
   function clearFilters() {
     setDateFilter('');
@@ -70,23 +98,6 @@ export default function HistoryScreen() {
     const serviceId = serviceToRemove;
     setServiceToRemove(null);
     void run(() => supabase!.from('services').delete().eq('id', serviceId), 'Culto removido.');
-  }
-
-  function openActions(item: HistoryTarget) {
-    setActionTarget(item);
-    setConfirmingRemove(false);
-  }
-
-  function closeActions() {
-    setActionTarget(null);
-    setConfirmingRemove(false);
-  }
-
-  function removePerformance() {
-    if (!actionTarget) return;
-    const target = actionTarget;
-    closeActions();
-    runRpc(run, 'remove_performance', { target_id: target.id }, 'Execução removida.');
   }
 
   function openEdit(item: HistoryTarget) {
@@ -146,6 +157,11 @@ export default function HistoryScreen() {
     {message ? <Notice>{message}</Notice> : null}
     {busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
 
+    <View className="gap-1">
+      <Text accessibilityRole="header" className="text-[20px] font-medium tracking-[-0.5px] text-text">Histórico</Text>
+      <Text className="text-[11px] text-textSecondary">{executionLabel} em {serviceCountLabel}.</Text>
+    </View>
+
     <View className="flex-row flex-wrap items-center gap-2">
       <DateField
         label="Filtrar por data"
@@ -154,60 +170,71 @@ export default function HistoryScreen() {
         onChange={setDateFilter}
       />
       {dateFilter ? <Button label="Limpar data" variant="secondary" testID="history-date-clear" onPress={() => setDateFilter('')} /> : null}
-      {serviceTypeFilters.map(([value, label]) => <Chip
+    </View>
+
+    <View className="flex-row flex-wrap items-center gap-x-5">
+      {serviceTypeFilters.map((value) => <Option
         key={value}
-        label={label}
+        label={serviceTypeShortLabels[value]}
+        accessibilityLabel={value === 'all' ? 'Todos' : serviceLabels[value]}
         selected={serviceType === value}
         testID={`history-service-type-${value}`}
         onPress={() => setServiceType(value)}
       />)}
     </View>
 
-    {groups.map(({ service, performances: rows }) => <View key={service.id} testID={`history-service-${service.id}`} className="gap-2 border-t border-border pt-2.5">
-      <View className="flex-row items-center justify-between gap-2">
-        <Text className="flex-1 text-[16px] font-bold text-accent">
-          {formatServiceHeading(service)}
+    {groups.map(({ service, performances: rows }) => <View key={service.id} testID={`history-service-${service.id}`} className="gap-1.5 pt-1">
+      <View className="flex-row items-baseline gap-2">
+        <Text
+          className="text-[17px] font-semibold"
+          style={{ color: '#5D6675', borderBottomWidth: 1, borderBottomColor: '#D3D8E1' }}
+        >
+          {shortDate(service.service_date)}
+        </Text>
+        <Text className="text-[8px] uppercase tracking-[1.6px] text-textSecondary">
+          {serviceLabels[service.service_type]}
         </Text>
         <Text
           accessibilityLabel={`${rows.length} ${rows.length === 1 ? 'execução' : 'execuções'}`}
-          className="text-[13px] text-textTertiary tabular-nums"
+          className="ml-auto text-[14px] text-text tabular-nums"
         >
           {rows.length}
         </Text>
       </View>
 
-      {rows.map((item) => <View key={item.id} testID={`history-performance-${item.id}`} className="min-h-14 flex-row items-center gap-2">
-        <View className="min-w-0 flex-1 gap-0.5">
-          <Text numberOfLines={1} className="text-[15px] font-semibold leading-5 text-text tabular-nums">{formatPerformanceTitle(item)}</Text>
-          <Text numberOfLines={1} className="text-[13px] leading-4 text-textSecondary">{formatPerformancePosition(item)}</Text>
+      {rows.map((item) => <View key={item.id} testID={`history-performance-${item.id}`} className="min-h-11 flex-row items-center gap-2">
+        <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
+          <Text numberOfLines={1} className="text-[16px] font-semibold leading-5 text-text tabular-nums">{formatPerformanceCode(item)}</Text>
+          <Text numberOfLines={1} className="text-[8px] uppercase tracking-[1.2px] text-textSecondary">{formatPerformancePosition(item)}</Text>
         </View>
         <View className="shrink-0 flex-row items-center">
           {canEdit ? <IconButton
+            compact
             icon={{ ios: 'pencil', android: 'edit', web: 'edit' }}
             accessibilityLabel={`Corrigir execução ${formatPerformanceCode(item)}`}
             testID={`history-edit-${item.id}`}
             onPress={() => openEdit(item)}
           /> : null}
           {canMark ? <IconButton
+            compact
             icon={{ ios: 'music.note', android: 'music_note', web: 'music_note' }}
             accessibilityLabel={`Marcar ${formatPerformanceCode(item)} para ensaio`}
             testID={`history-rehearsal-${item.id}`}
             onPress={() => openRehearsal(item)}
           /> : null}
           {canRemove ? <IconButton
-            icon={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
-            accessibilityLabel={`Mais ações para ${formatPerformanceCode(item)}`}
-            testID={`history-overflow-${item.id}`}
-            onPress={() => openActions(item)}
+            compact
+            icon={{ ios: 'trash', android: 'delete', web: 'delete' }}
+            accessibilityLabel={`Remover execução ${formatPerformanceCode(item)}`}
+            testID={`history-remove-${item.id}`}
+            onPress={() => runRpc(run, 'remove_performance', { target_id: item.id }, 'Execução removida.')}
           /> : null}
         </View>
       </View>)}
 
       {rows.length === 0 ? <Text className="text-[15px] leading-[22px] text-text">Nenhuma execução registrada.</Text> : null}
 
-      {canManage ? <Button
-        label="Remover Culto"
-        variant="secondary"
+      {canManage ? <RemoveServiceButton
         testID={`history-service-remove-${service.id}`}
         onPress={() => setServiceToRemove(service.id)}
       /> : null}
@@ -225,9 +252,9 @@ export default function HistoryScreen() {
     </View> : null}
 
     <BottomSheet visible={editing !== null} onClose={closeEdit} title="Corrigir execução" testID="history-edit-sheet">
-      <View className="flex-row flex-wrap gap-2">
+      <View className="flex-row flex-wrap gap-4">
         {([['hymn', 'Hino'], ['chorus', 'Coro']] as const).map(([value, label]) => (
-          <Chip
+          <Option
             key={value}
             label={label}
             testID={`history-edit-kind-${value}`}
@@ -245,9 +272,9 @@ export default function HistoryScreen() {
         inputMode="numeric"
         maxLength={editKind === 'hymn' ? 3 : 1}
       />
-      <View className="flex-row flex-wrap gap-2">
+      <View className="flex-row flex-wrap gap-4">
         {positions.map((value) => (
-          <Chip
+          <Option
             key={value}
             label={positionLabels[value]}
             testID={`history-edit-position-${value}`}
@@ -274,28 +301,6 @@ export default function HistoryScreen() {
       {rehearsalError ? <Text accessibilityRole="alert" testID="history-rehearsal-error" className="text-danger text-[14px]">{rehearsalError}</Text> : null}
       <Button label="Salvar" testID="history-rehearsal-save" onPress={saveRehearsal} />
       <Button label="Cancelar" variant="secondary" onPress={closeRehearsal} />
-    </BottomSheet>
-
-    <BottomSheet
-      visible={actionTarget !== null}
-      onClose={closeActions}
-      title={confirmingRemove ? 'Remover execução' : 'Ações'}
-      testID="history-actions-sheet"
-    >
-      {actionTarget ? <Text className="text-[15px] leading-[22px] text-textSecondary">{formatPerformanceLabel(actionTarget)}</Text> : null}
-      {confirmingRemove ? <>
-        <Text className="text-[15px] leading-[22px] text-text">Esta ação não pode ser desfeita.</Text>
-        <Button label="Remover" variant="danger" testID="history-confirm-remove" onPress={removePerformance} />
-        <Button label="Cancelar" variant="secondary" onPress={() => setConfirmingRemove(false)} />
-      </> : <>
-        <Button
-          label="Remover execução"
-          variant="danger"
-          testID={actionTarget ? `history-remove-${actionTarget.id}` : undefined}
-          onPress={() => setConfirmingRemove(true)}
-        />
-        <Button label="Cancelar" variant="secondary" onPress={closeActions} />
-      </>}
     </BottomSheet>
 
     <BottomSheet
