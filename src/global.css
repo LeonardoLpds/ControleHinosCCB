@@ -2,7 +2,7 @@
 @import 'uniwind';
 
 /*
- * Quiet ledger design tokens. Every color below is the single source of truth:
+ * Monochrome design tokens. Every color below is the single source of truth:
  * components consume them through Tailwind classes (`bg-surface`, `text-text`,
  * ...) or the `useCSSVariable` hook, never through raw hex.
  */
@@ -11,37 +11,37 @@
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 
-  /* Radii: 8 / 12 / 16 / pill. */
-  --radius-control: 8px;
-  --radius-field: 12px;
-  --radius-card: 16px;
-  --radius-pill: 9999px;
+  /* Radii: zero everywhere. */
+  --radius-control: 0px;
+  --radius-field: 0px;
+  --radius-card: 0px;
+  --radius-pill: 0px;
 
-  /* One elevation, reserved for overlays (sheets and drawers). */
-  --shadow-overlay: 0 12px 32px rgba(10, 20, 14, 0.18);
+  /* Flat by design: no elevation, even for overlays (sheets and drawers). */
+  --shadow-overlay: none;
 
   /* Modal/drawer scrim, shared by both themes. */
-  --color-scrim: rgba(10, 20, 14, 0.45);
+  --color-scrim: rgba(0, 0, 0, 0.45);
 }
 
 @layer theme {
   :root {
     @variant light {
-      --color-bg: #f7f7f2;
+      --color-bg: #ffffff;
       --color-surface: #ffffff;
-      --color-surfaceMuted: #eceee7;
-      --color-text: #18231d;
-      --color-textSecondary: #4e5a52;
-      --color-textTertiary: #66716a;
-      --color-border: #dce1d9;
-      --color-borderStrong: #b9c2b7;
-      --color-accent: #235a45;
-      --color-accentPressed: #17402f;
-      --color-accentSoft: #e2ede5;
+      --color-surfaceMuted: #f4f4f0;
+      --color-text: #121212;
+      --color-textSecondary: #5f5f5f;
+      --color-textTertiary: #858585;
+      --color-border: #e4e4e4;
+      --color-borderStrong: #121212;
+      --color-accent: #121212;
+      --color-accentPressed: #000000;
+      --color-accentSoft: #f4f4f0;
       --color-onAccent: #ffffff;
-      --color-danger: #a13232;
-      --color-dangerSoft: #f5e3e2;
-      --color-focus: #2e7d5b;
+      --color-danger: #121212;
+      --color-dangerSoft: #f4f4f0;
+      --color-focus: #121212;
       --color-ink: #121212;
       --color-inkMuted: #858585;
       --color-inkGhost: #d6d6d6;
@@ -51,21 +51,21 @@
     }
 
     @variant dark {
-      --color-bg: #0e1411;
-      --color-surface: #151d18;
-      --color-surfaceMuted: #1c2620;
-      --color-text: #e9eee9;
-      --color-textSecondary: #b4bfb6;
-      --color-textTertiary: #8e9a91;
-      --color-border: #2a352e;
-      --color-borderStrong: #46534a;
-      --color-accent: #8fd3b0;
-      --color-accentPressed: #73be97;
-      --color-accentSoft: #1d3328;
-      --color-onAccent: #0b1711;
-      --color-danger: #f0a3a3;
-      --color-dangerSoft: #3a2020;
-      --color-focus: #a5e3c4;
+      --color-bg: #0b0b0b;
+      --color-surface: #121212;
+      --color-surfaceMuted: #1a1a18;
+      --color-text: #f2f2f0;
+      --color-textSecondary: #b5b5b2;
+      --color-textTertiary: #8a8a86;
+      --color-border: #2a2a28;
+      --color-borderStrong: #f2f2f0;
+      --color-accent: #f2f2f0;
+      --color-accentPressed: #ffffff;
+      --color-accentSoft: #1a1a18;
+      --color-onAccent: #0b0b0b;
+      --color-danger: #f2f2f0;
+      --color-dangerSoft: #1a1a18;
+      --color-focus: #f2f2f0;
       --color-ink: #f2f2f0;
       --color-inkMuted: #9a9a96;
       --color-inkGhost: #3a3a38;
