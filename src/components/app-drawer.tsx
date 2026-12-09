@@ -4,10 +4,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from 'expo-router';
 import { Drawer, useDrawerStatus } from 'expo-router/drawer';
 import type { DrawerContentComponentProps, DrawerHeaderProps } from 'expo-router/drawer';
+import { SymbolView } from 'expo-symbols';
 import { useCSSVariable } from 'uniwind';
 import { Text } from '@/components/ui/typography';
 import { ExternalLink } from '@/components/external-link';
-import { SectionLabel, useFocusOutline } from '@/components/kit';
+import { useFocusOutline } from '@/components/kit';
 import { InviteSheet } from '@/components/invite-sheet';
 import { AccessRequestSheet } from '@/components/access-request-sheet';
 import { AccountLinkModal } from '@/components/account-modals';
@@ -15,6 +16,7 @@ import { useSession } from '@/context/session-context';
 import { useTheme } from '@/context/theme-context';
 import { useBreakpoints } from '@/hooks/use-breakpoints';
 import { getAccountLinkLabel } from '@/lib/account-recovery';
+import { formatDateBR, todayIso } from '@/lib/date';
 import { drawerItems, isAdmin, roleLabel, type DrawerItemKey } from '@/lib/rbac';
 
 const triggerId = 'drawer-trigger';
@@ -92,21 +94,30 @@ function AppHeader({ navigation }: DrawerHeaderProps) {
 
   return (
     <View
-      style={{ paddingTop: insets.top + 10 }}
-      className="flex-row items-center gap-3 border-b border-border bg-surface px-4 pb-3"
+      style={{ paddingTop: insets.top + 8 }}
+      className="border-b border-border bg-surface px-5"
     >
-      <Pressable
-        nativeID={focused ? triggerId : undefined}
-        testID={focused ? 'open-drawer' : undefined}
-        accessibilityRole="button"
-        accessibilityLabel="Abrir menu"
-        onPress={() => navigation.openDrawer()}
-        className="h-11 w-11 items-center justify-center rounded-control bg-accentSoft active:bg-surfaceMuted"
-      >
-        <Text className="text-accent text-[22px]">☰</Text>
-      </Pressable>
-      <View className="flex-1">
-        <Text numberOfLines={1} className="text-text text-[16px] font-bold">{congregationName}</Text>
+      <View className="h-11 flex-row items-center gap-2.5">
+        <Pressable
+          nativeID={focused ? triggerId : undefined}
+          testID={focused ? 'open-drawer' : undefined}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir menu"
+          onPress={() => navigation.openDrawer()}
+          className="h-11 w-11 items-center justify-center active:opacity-60"
+        >
+          <View className="gap-1">
+            <View className="h-[1.5px] w-[18px] bg-text" />
+            <View className="h-[1.5px] w-[18px] bg-text" />
+            <View className="h-[1.5px] w-[18px] bg-text" />
+          </View>
+        </Pressable>
+        <Text numberOfLines={1} className="flex-1 text-text text-[12px] font-medium uppercase tracking-[2px]">
+          {congregationName}
+        </Text>
+        <Text numberOfLines={1} className="text-textTertiary text-[10px] tracking-[1px]">
+          {formatDateBR(todayIso())}
+        </Text>
       </View>
     </View>
   );
@@ -137,12 +148,23 @@ function DrawerLink({
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
       style={focus.outline}
-      className={`min-h-11 justify-center rounded-control px-3 py-2 active:bg-surfaceMuted ${
-        active ? 'bg-accentSoft' : 'bg-transparent'
+      className={`min-h-11 justify-center px-2.5 py-2 active:bg-surfaceMuted ${
+        active ? 'bg-accent' : 'bg-transparent'
       }`}
     >
-      <Text className={`text-[15px] ${active ? 'font-semibold text-accent' : 'text-text'}`}>{label}</Text>
+      <Text className={`text-[13px] ${active ? 'font-semibold text-onAccent' : 'text-text'}`}>{label}</Text>
     </Pressable>
+  );
+}
+
+function DrawerSectionLabel({ children }: { children: string }) {
+  return (
+    <Text
+      accessibilityRole="header"
+      className="border-b border-border pb-1.5 text-[8px] font-semibold uppercase tracking-[2px] text-textSecondary"
+    >
+      {children}
+    </Text>
   );
 }
 
@@ -159,6 +181,8 @@ function AppDrawerContent({ navigation, state }: DrawerContentComponentProps) {
   const { theme, toggleTheme } = useTheme();
   const drawerStatus = useDrawerStatus();
   const insets = useSafeAreaInsets();
+  const focus = useFocusOutline();
+  const iconColor = useCSSVariable('--color-text') as string | undefined;
   const [inviteOpen, setInviteOpen] = useState(false);
   const [accessRequestOpen, setAccessRequestOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -243,45 +267,66 @@ function AppDrawerContent({ navigation, state }: DrawerContentComponentProps) {
     <View style={styles.panel} className="bg-surface">
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={{ paddingTop: insets.top + 20 }}>
-          <Text className="text-text text-[20px] font-extrabold">{congregationName}</Text>
+          <Text className="text-text text-[16px] font-semibold">{congregationName}</Text>
           {membership ? (
-            <Text className="text-textSecondary mt-1 text-[14px]">
+            <Text className="text-textSecondary mt-1 text-[8px] uppercase tracking-[1.5px]">
               {`${membership.display_name} · ${roleLabel(membership.role)}`}
             </Text>
           ) : null}
         </View>
 
-        <View className="mt-6 gap-1">
-          <SectionLabel>Principal</SectionLabel>
+        <View className="mt-5 gap-1">
+          <DrawerSectionLabel>Principal</DrawerSectionLabel>
           {mainItems.filter((key) => items.includes(key)).map(renderItem)}
         </View>
 
-        <View className="mt-4 gap-1">
-          <SectionLabel>Governança</SectionLabel>
+        <View className="mt-5 gap-1">
+          <DrawerSectionLabel>Governança</DrawerSectionLabel>
           {governanceItems.filter((key) => items.includes(key)).map(renderItem)}
         </View>
 
-        <View className="mt-4 gap-1">
-          <SectionLabel>Conta</SectionLabel>
+        <View className="mt-5 gap-1">
+          <DrawerSectionLabel>Conta</DrawerSectionLabel>
           {accountItems.filter((key) => items.includes(key)).map(renderItem)}
-          <DrawerLink
-            testID="drawer-theme-toggle"
-            label={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
-            onPress={toggleTheme}
-            role="button"
-          />
         </View>
 
         {busy ? <Text className="text-textSecondary mt-4 text-[13px]">Processando…</Text> : null}
       </ScrollView>
 
-      <View
-        style={{ paddingBottom: insets.bottom + 16 }}
-        className="gap-1 border-t border-border px-4 pt-4"
-      >
-        <ExternalLink href="https://ko-fi.com">
-          <Text className="text-accent text-[14px] underline">Apoiar projeto no Ko-fi</Text>
-        </ExternalLink>
+      <View style={{ paddingBottom: insets.bottom + 16 }} className="px-5">
+        <Pressable
+          testID="drawer-theme-toggle"
+          accessibilityRole="button"
+          accessibilityLabel={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+          onPress={toggleTheme}
+          onFocus={focus.onFocus}
+          onBlur={focus.onBlur}
+          style={focus.outline}
+          className="h-11 flex-row items-center justify-between active:bg-surfaceMuted"
+        >
+          <Text className="text-textSecondary text-[8px] font-semibold uppercase tracking-[1.5px]">Tema</Text>
+          <View className="flex-row items-center gap-1.5">
+            <Text className="text-text text-[8px] font-semibold uppercase tracking-[1.5px]">
+              {theme === 'dark' ? 'Escuro' : 'Claro'}
+            </Text>
+            <SymbolView
+              name={theme === 'dark'
+                ? { ios: 'moon', android: 'dark_mode', web: 'dark_mode' }
+                : { ios: 'sun.max', android: 'light_mode', web: 'light_mode' }}
+              size={16}
+              tintColor={iconColor}
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              aria-hidden
+            />
+          </View>
+        </Pressable>
+        <View className="h-11 justify-center border-t border-border">
+          <ExternalLink href="https://ko-fi.com">
+            <Text className="text-textSecondary text-[8px] uppercase tracking-[1.5px]">Apoiar projeto no Ko-fi</Text>
+          </ExternalLink>
+        </View>
       </View>
 
       {inviteOpen ? <InviteSheet visible onClose={() => setInviteOpen(false)} /> : null}
@@ -293,5 +338,5 @@ function AppDrawerContent({ navigation, state }: DrawerContentComponentProps) {
 
 const styles = StyleSheet.create({
   panel: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingBottom: 24 },
+  content: { paddingHorizontal: 20, paddingBottom: 24 },
 });
