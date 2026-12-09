@@ -112,7 +112,7 @@ for (const viewport of viewports) {
       { testId: 'drawer-history', url: /\/history$/, screen: 'Histórico', keyTestId: 'history-date' },
       { testId: 'drawer-rehearsal', url: /\/rehearsal$/, screen: 'Ensaio Mensal', keyTestId: 'rehearsal-add-button' },
       { testId: 'drawer-analytics', url: /\/analytics$/, screen: 'Analítica', keyText: 'Ranking de hinos' },
-      { testId: 'drawer-members', url: /\/members$/, screen: 'Membros', keyText: 'Membros da Comum Congregação' },
+      { testId: 'drawer-members', url: /\/members$/, screen: 'Membros', keyText: 'MEMBROS' },
       { testId: 'drawer-launch', url: /\/launch$/, screen: 'Lançar Hinos', keyTestId: 'song-input' },
     ];
     for (const screen of screens) {
