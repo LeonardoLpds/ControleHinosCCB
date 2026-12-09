@@ -213,6 +213,8 @@ test('Quick Launch validates song ranges, advances the position and marks the la
   await page.getByTestId('submit-performance').click();
   await expect(songInput).toHaveValue('');
   await expect(songInput).toBeFocused();
+  // The focus stays for the hardware keyboard, but the virtual keyboard must not open.
+  await expect(songInput).toHaveAttribute('inputmode', 'none');
   await expect(page.getByTestId('position-trigger')).toContainText('Hino 1');
 
   await page.getByTestId('song-kind-hymn').click();

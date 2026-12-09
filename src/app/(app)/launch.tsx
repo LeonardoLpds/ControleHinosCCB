@@ -313,7 +313,7 @@ export default function LaunchScreen() {
               }}
               onSubmitEditing={submit}
               keyboardType="number-pad"
-              inputMode="numeric"
+              inputMode="none"
               maxLength={songKind === 'hymn' ? 3 : 1}
               autoFocus
               showSoftInputOnFocus={false}
