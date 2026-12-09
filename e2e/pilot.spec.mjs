@@ -501,8 +501,10 @@ test('Access requests are approved in Members, the last admin cannot leave, and 
 
   await page.reload();
   await openDrawerItem(page, 'drawer-members');
-  await expect(page.getByText(/solicitou Admin/)).toBeVisible();
-  await page.getByText('Aprovar Admin', { exact: true }).click();
+  await page.getByRole('button', { name: /Membro Pedinte/ }).click();
+  await expect(page.getByTestId('member-sheet')).toBeVisible();
+  await expect(page.getByText('Solicitação · Admin')).toBeVisible();
+  await page.locator('[data-testid^="access-approve-"]').click();
   await expect(visibleText(page, 'Solicitação aprovada.')).toBeVisible();
 
   await member.reload();
