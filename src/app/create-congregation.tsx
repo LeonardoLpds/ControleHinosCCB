@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/typography';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Button, Notice, Page, TextField } from '@/components/kit';
 import { useSession } from '@/context/session-context';
 import { isValidEmail, normalizeEmail } from '@/lib/email-validation';
+
+const keywordStyle = { color: '#5D6675', borderBottomWidth: 1, borderBottomColor: '#D3D8E1' } as const;
 
 /**
  * Tela 2 (Nova Congregação): the first user of a new Comum Congregação only
@@ -44,19 +46,24 @@ export default function CreateCongregationScreen() {
   }
 
   return <Page width="form" edges={['top', 'bottom']}>
-    <Button
-      label="← Voltar"
-      variant="text"
+    <Pressable
+      accessibilityRole="button"
       accessibilityLabel="Voltar"
       testID="create-congregation-back"
-      className="self-start"
       onPress={() => router.back()}
-    />
-    <Text accessibilityRole="header" className="text-[28px] font-semibold text-text">Nova Comum Congregação</Text>
+      className="min-h-11 self-start justify-center"
+    >
+      <Text className="text-[9px] font-medium uppercase tracking-[2px] text-textSecondary">Voltar</Text>
+    </Pressable>
+    <Text accessibilityRole="header" className="text-[30px] font-medium tracking-[-1px] text-text">Nova Comum Congregação</Text>
     {message ? <Notice>{message}</Notice> : null}
-    <Text className="text-[15px] leading-[22px] text-textSecondary">{greeting}</Text>
-    <Text className="text-[15px] leading-[22px] text-textSecondary">Como primeiro usuário você terá acesso total.</Text>
-    <View className="mt-2 gap-3">
+    <Text className="text-[13px] leading-[20px] text-textSecondary">{greeting}</Text>
+    <View className="flex-row flex-wrap items-baseline">
+      <Text className="text-[13px] leading-[20px] text-textSecondary">Como primeiro usuário você terá </Text>
+      <Text className="text-[13px] leading-[20px]" style={keywordStyle}>acesso total</Text>
+      <Text className="text-[13px] leading-[20px] text-textSecondary">.</Text>
+    </View>
+    <View className="mt-2 w-full max-w-[300px] self-center gap-3">
       <TextField
         label="E-mail"
         testID="create-congregation-email-input"

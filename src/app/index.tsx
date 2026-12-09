@@ -18,6 +18,8 @@ type Panel = 'account' | null;
 
 const SEARCH_DEBOUNCE_MS = 200;
 
+const keywordStyle = { color: '#5D6675', borderBottomWidth: 1, borderBottomColor: '#D3D8E1' } as const;
+
 export default function InicialScreen() {
   const {
     configured,
@@ -142,47 +144,57 @@ export default function InicialScreen() {
   return <Page width="home" center edges={['top', 'bottom']}>
     <HomeTitle />
     {message ? <Notice>{message}</Notice> : null}
-    <TextField
-      label="Nome"
-      testID="initial-name-input"
-      value={name}
-      onChangeText={setName}
-      autoCapitalize="words"
-      textContentType="name"
-    />
-    <TextField
-      label="Comum Congregação"
-      testID="initial-congregation-input"
-      value={congregationQuery}
-      onChangeText={changeCongregation}
-      autoCapitalize="words"
-      autoCorrect={false}
-    />
-    {suggestions.length ? <View testID="congregation-suggestions">
-      {suggestions.map((item, index) => <ListRow
-        key={item.id}
-        testID={`congregation-suggestion-${item.id}`}
-        title={item.name}
-        subtitle={item.city ?? undefined}
-        divider={index > 0}
-        onPress={() => selectSuggestion(item)}
-      />)}
-    </View> : null}
-    <Button label="Entrar" testID="initial-enter-button" onPress={() => void enter()} />
-    {submitting || busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
-    <View className="mt-1 flex-row justify-between">
-      <Button
-        label="Já tenho conta"
-        variant="text"
-        testID="initial-have-account"
-        onPress={() => setPanel(panel === 'account' ? null : 'account')}
+    <View className="items-center gap-1">
+      <Text className="text-[28px] font-medium tracking-[-1px] text-text">A paz de Deus.</Text>
+      <View className="flex-row flex-wrap items-baseline justify-center">
+        <Text className="text-[11px] text-textSecondary">Entre na sua </Text>
+        <Text className="text-[11px]" style={keywordStyle}>Comum Congregação</Text>
+        <Text className="text-[11px] text-textSecondary">.</Text>
+      </View>
+    </View>
+    <View className="w-full max-w-[300px] self-center gap-3">
+      <TextField
+        label="Nome"
+        testID="initial-name-input"
+        value={name}
+        onChangeText={setName}
+        autoCapitalize="words"
+        textContentType="name"
       />
-      <Button
-        label="Entrar com convite"
-        variant="text"
-        testID="initial-invite"
-        onPress={() => { setInviteAutoAccept(false); setInviteOpen(true); }}
+      <TextField
+        label="Comum Congregação"
+        testID="initial-congregation-input"
+        value={congregationQuery}
+        onChangeText={changeCongregation}
+        autoCapitalize="words"
+        autoCorrect={false}
       />
+      {suggestions.length ? <View testID="congregation-suggestions">
+        {suggestions.map((item, index) => <ListRow
+          key={item.id}
+          testID={`congregation-suggestion-${item.id}`}
+          title={item.name}
+          subtitle={item.city ?? undefined}
+          divider={index > 0}
+          onPress={() => selectSuggestion(item)}
+        />)}
+      </View> : null}
+      <Button label="Entrar" testID="initial-enter-button" onPress={() => void enter()} />
+      {submitting || busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
+      <View className="mt-1 flex-row justify-center gap-5">
+        <Button
+          label="Já tenho conta"
+          variant="text"
+          testID="initial-have-account"
+          onPress={() => setPanel(panel === 'account' ? null : 'account')}
+        />
+        <Button
+          label="Entrar com convite"
+          variant="text"
+          testID="initial-invite"
+          onPress={() => { setInviteAutoAccept(false); setInviteOpen(true); }}
+        />
+      </View>
     </View>
     {panel === 'account' ? <SignInModal visible onClose={() => setPanel(null)} /> : null}
     {inviteOpen ? <RedeemInviteModal
