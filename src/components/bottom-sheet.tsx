@@ -1,6 +1,6 @@
 import { BottomSheet as ExpoBottomSheet } from '@expo/ui';
 import { useEffect, useInsertionEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 import { Text } from '@/components/ui/typography';
 
@@ -116,7 +116,24 @@ export function BottomSheet({ visible, onClose, title, testID, children }: Botto
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {title ? <Text className="text-text text-[18px] font-bold">{title}</Text> : null}
+        <View className="flex-row items-center gap-3">
+          {title ? <Text className="text-text text-[18px] font-bold">{title}</Text> : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Fechar"
+            onPress={onClose}
+            className="ml-auto h-11 w-11 items-center justify-center active:opacity-60"
+          >
+            <View className="h-[14px] w-[14px]">
+              <View
+                className="absolute left-0 top-[6.25px] h-[1.5px] w-[14px] rotate-45 bg-text"
+              />
+              <View
+                className="absolute left-0 top-[6.25px] h-[1.5px] w-[14px] -rotate-45 bg-text"
+              />
+            </View>
+          </Pressable>
+        </View>
         {children}
       </ScrollView>
     </ExpoBottomSheet>

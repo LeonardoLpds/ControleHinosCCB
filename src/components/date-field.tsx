@@ -108,7 +108,6 @@ export function DateField({ value, onChange, label, min, max, testID, variant = 
           />
         ) : null}
         <Button label="Salvar data" testID={testID ? `${testID}-save` : undefined} onPress={() => commit(draft)} />
-        <Button label="Cancelar" variant="secondary" onPress={() => setOpen(false)} />
       </BottomSheet>
     </>
   );
