@@ -13,18 +13,7 @@ export default function AuthCallback() {
 
   useEffect(() => {
     if (!url || !isSupabaseConfigured) return;
-    const parsed = Linking.parse(url);
-    const params = new URLSearchParams(parsed.path?.includes('#') ? parsed.path.split('#')[1] : '');
-    const fragment = url.includes('#') ? url.slice(url.indexOf('#') + 1) : '';
-    const tokens = new URLSearchParams(fragment);
-    const accessToken = tokens.get('access_token') ?? params.get('access_token') ?? parsed.queryParams?.access_token;
-    const refreshToken = tokens.get('refresh_token') ?? params.get('refresh_token') ?? parsed.queryParams?.refresh_token;
-    const code = parsed.queryParams?.code;
-    void completeAuthRedirect({
-      code: typeof code === 'string' ? code : undefined,
-      accessToken: typeof accessToken === 'string' ? accessToken : undefined,
-      refreshToken: typeof refreshToken === 'string' ? refreshToken : undefined,
-    }).then((result) => {
+    void completeAuthRedirect(url).then((result) => {
       if (!result.ok) setError(result.error.message);
       else router.replace('/');
     });
