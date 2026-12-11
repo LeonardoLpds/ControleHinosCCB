@@ -7,7 +7,7 @@ import * as Linking from 'expo-linking';
 import { useSession } from '@/context/session-context';
 import { initialRoute } from '@/domain/permissions';
 import { extractInviteCode } from '@/lib/invites';
-import { supabase } from '@/lib/supabase';
+import { db } from '@/data/client';
 import { Button, ListRow, Notice, Page, TextField } from '@/components/kit';
 import { HomeTitle } from '@/components/home-title';
 import { RedeemInviteModal } from '@/components/redeem-invite-modal';
@@ -61,8 +61,8 @@ export default function InicialScreen() {
     if (query.length < 2) return;
     const sequence = ++searchSequence.current;
     const timer = setTimeout(() => {
-      if (!supabase) return;
-      supabase.rpc('search_congregations', { query_text: query }).then(({ data, error }) => {
+      if (!configured) return;
+      db.rpc('search_congregations', { query_text: query }).then(({ data, error }) => {
         if (sequence !== searchSequence.current) return;
         if (error) {
           setSuggestionsByQuery({ query, items: [] });
@@ -73,7 +73,7 @@ export default function InicialScreen() {
       });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [congregationQuery, setMessage]);
+  }, [congregationQuery, configured, setMessage]);
 
   useEffect(() => {
     if (!inviteFromUrl || openedInvite.current === inviteFromUrl) return;
@@ -109,7 +109,6 @@ export default function InicialScreen() {
   }
 
   async function enter() {
-    if (!supabase) return;
     const memberName = name.trim();
     const congregationName = congregationQuery.trim();
     if (!memberName || !congregationName) {
@@ -121,7 +120,7 @@ export default function InicialScreen() {
     try {
       let congregationId = selected?.id ?? null;
       if (!congregationId) {
-        const { data, error } = await supabase.rpc('find_exact_congregation', { query_text: congregationName });
+        const { data, error } = await db.rpc('find_exact_congregation', { query_text: congregationName });
         if (error) throw error;
         congregationId = (data as string | null) ?? null;
       }

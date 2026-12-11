@@ -4,7 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { isSupabaseConfigured, db } from '@/data/client';
 import { parseSong } from '@/domain/song';
 import type { Position } from '@/domain/song';
 import { planSubmission } from '@/domain/submission';
@@ -25,7 +25,7 @@ function authRedirectUrl(): string {
  * native, where Supabase cannot inspect the redirect by itself.
  */
 async function completeOAuthRedirect(url: string): Promise<Error | null> {
-  if (!supabase) return new Error('Supabase não configurado.');
+  if (!isSupabaseConfigured) return new Error('Supabase não configurado.');
   const query = url.includes('?') ? url.slice(url.indexOf('?') + 1).split('#')[0] : '';
   const fragment = url.includes('#') ? url.slice(url.indexOf('#') + 1) : '';
   const hashParams = new URLSearchParams(fragment);
@@ -34,11 +34,11 @@ async function completeOAuthRedirect(url: string): Promise<Error | null> {
   const accessToken = hashParams.get('access_token') ?? queryParams.get('access_token');
   const refreshToken = hashParams.get('refresh_token') ?? queryParams.get('refresh_token');
   if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { error } = await db.auth.exchangeCodeForSession(code);
     return error ? new Error(error.message) : null;
   }
   if (accessToken && refreshToken) {
-    const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    const { error } = await db.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
     return error ? new Error(error.message) : null;
   }
   return new Error('O acesso não retornou uma sessão válida.');
@@ -108,14 +108,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const dataReady = loadedUserId === userId;
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
+    if (!isSupabaseConfigured) return;
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
+    db.auth.getSession().then(({ data }) => {
       if (!active) return;
       setSession(data.session);
       setAuthReady(true);
     });
-    const { data: auth } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data: auth } = db.auth.onAuthStateChange((_event, next) => {
       setSession(next);
       setAuthReady(true);
     });
@@ -127,9 +127,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async (targetUserId?: string) => {
     const activeUserId = targetUserId ?? userId;
-    if (!supabase || !activeUserId) return;
+    if (!activeUserId) return;
     const sequence = ++loadSequence.current;
-    const { data: member } = await supabase
+    const { data: member } = await db
       .from('memberships')
       .select('congregation_id,role,display_name')
       .eq('user_id', activeUserId)
@@ -148,16 +148,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Use the role from the freshly fetched membership, never a stale closure.
     const canManageMembers = capabilities.canManageMembers(freshMember.role);
     const [congregationResult, serviceResult, memberResult, requestResult] = await Promise.all([
-      supabase.from('congregations').select('id,name,city').eq('id', freshMember.congregation_id).maybeSingle(),
-      supabase
+      db.from('congregations').select('id,name,city').eq('id', freshMember.congregation_id).maybeSingle(),
+      db
         .from('services')
         .select('id,service_date,service_type')
         .eq('congregation_id', freshMember.congregation_id)
         .order('service_date', { ascending: false })
         .limit(100),
-      canManageMembers ? supabase.rpc('list_members') : Promise.resolve({ data: [] as MemberListItem[] }),
+      canManageMembers ? db.rpc('list_members') : Promise.resolve({ data: [] as MemberListItem[] }),
       canManageMembers
-        ? supabase.from('write_requests').select('id,user_id,status,requested_role').eq('congregation_id', freshMember.congregation_id).eq('status', 'pending')
+        ? db.from('write_requests').select('id,user_id,status,requested_role').eq('congregation_id', freshMember.congregation_id).eq('status', 'pending')
         : Promise.resolve({ data: [] as WriteRequestSummary[] }),
     ]);
     if (sequence !== loadSequence.current) return;
@@ -169,7 +169,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     if (serviceResult.data?.length) {
       const ids = serviceResult.data.map((service) => service.id);
-      const { data } = await supabase
+      const { data } = await db
         .from('performances')
         .select('id,service_id,kind,number,position,ordinal,created_by')
         .in('service_id', ids)
@@ -203,14 +203,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // A verified sign-in (Magic Link, Google or password) on another device has
   // no membership yet: try to move the one stored under the same e-mail.
   useEffect(() => {
-    if (!supabase || !session || !userId) return;
+    if (!session || !userId) return;
     if (session.user.is_anonymous || !session.user.email_confirmed_at) return;
     if (loadedUserId !== userId || membership) return;
     if (recoveryAttempted.current === userId) return;
     recoveryAttempted.current = userId;
     let active = true;
     void (async () => {
-      const { data, error } = await supabase!.rpc('recover_membership_by_verified_email');
+      const { data, error } = await db.rpc('recover_membership_by_verified_email');
       if (!active) return;
       if (error) {
         setMessage(error.message);
@@ -226,18 +226,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const congregationId = membership?.congregation_id;
   useEffect(() => {
-    if (!congregationId || !userId || !supabase) return;
-    const channel = supabase.channel(`congregation:${congregationId}`)
+    if (!congregationId || !userId) return;
+    const channel = db.channel(`congregation:${congregationId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'performances' }, () => { void load(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'services', filter: `congregation_id=eq.${congregationId}` }, () => { void load(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships', filter: `congregation_id=eq.${congregationId}` }, () => { void load(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'write_requests', filter: `congregation_id=eq.${congregationId}` }, () => { void load(); })
       .subscribe();
-    return () => { void supabase?.removeChannel(channel); };
+    return () => { void db.removeChannel(channel); };
   }, [congregationId, userId, load]);
 
   const run = useCallback(async (action: () => PromiseLike<unknown>, success: string) => {
-    if (!supabase) return false;
     setBusy(true);
     setMessage('');
     try {
@@ -246,7 +245,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setMessage(success);
       // The action may have just started a session (anonymous join/invite):
       // read the current user id so the reload never uses a stale closure.
-      const { data } = await supabase.auth.getSession();
+      const { data } = await db.auth.getSession();
       await load(data.session?.user.id);
       return true;
     } catch (error) {
@@ -258,8 +257,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   const startAnonymous = useCallback(async (displayName: string) => {
-    if (!supabase) return false;
-    const { data, error } = await supabase.auth.signInAnonymously({ options: { data: { display_name: displayName || 'Participante' } } });
+    const { data, error } = await db.auth.signInAnonymously({ options: { data: { display_name: displayName || 'Participante' } } });
     if (error) {
       setMessage(error.message);
       return false;
@@ -270,7 +268,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const sendEmailLink = useCallback(async (email: string, displayName?: string) => {
-    if (!supabase) return false;
     if (!isValidEmail(email)) {
       setMessage('Informe um e-mail válido.');
       return false;
@@ -278,13 +275,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const redirect = authRedirectUrl();
     const metadata = displayName ? { data: { display_name: displayName } } : {};
     return run(
-      () => supabase!.auth.signInWithOtp({ email: normalizeEmail(email), options: { emailRedirectTo: redirect, ...metadata } }),
+      () => db.auth.signInWithOtp({ email: normalizeEmail(email), options: { emailRedirectTo: redirect, ...metadata } }),
       'Link de acesso enviado. Confirme o e-mail para entrar.',
     );
   }, [run]);
 
   const signInWithPassword = useCallback(async (email: string, password: string) => {
-    if (!supabase) return false;
     if (!isValidEmail(email)) {
       setMessage('Informe um e-mail válido.');
       return false;
@@ -296,7 +292,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     setMessage('');
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email: normalizeEmail(email), password });
+      const { data, error } = await db.auth.signInWithPassword({ email: normalizeEmail(email), password });
       if (error) throw error;
       setSession(data.session);
       setMessage('Acesso confirmado.');
@@ -310,12 +306,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
-    if (!supabase) return false;
     setBusy(true);
     setMessage('');
     try {
       const redirectTo = authRedirectUrl();
-      const { data, error } = await supabase.auth.signInWithOAuth({
+      const { data, error } = await db.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo, skipBrowserRedirect: Platform.OS !== 'web' },
       });
@@ -333,7 +328,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const linkAccount = useCallback(async (email: string, password: string) => {
-    if (!supabase || !session) return false;
+    if (!session) return false;
     if (!isValidEmail(email)) {
       setMessage('Informe um e-mail válido.');
       return false;
@@ -343,18 +338,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return false;
     }
     return run(
-      () => supabase!.auth.updateUser({ email: normalizeEmail(email), password }, { emailRedirectTo: authRedirectUrl() }),
+      () => db.auth.updateUser({ email: normalizeEmail(email), password }, { emailRedirectTo: authRedirectUrl() }),
       'Confirme o e-mail para concluir o vínculo da conta.',
     );
   }, [run, session]);
 
   const linkGoogle = useCallback(async () => {
-    if (!supabase || !session) return false;
+    if (!session) return false;
     setBusy(true);
     setMessage('');
     try {
       const redirectTo = authRedirectUrl();
-      const { data, error } = await supabase.auth.linkIdentity({
+      const { data, error } = await db.auth.linkIdentity({
         provider: 'google',
         options: { redirectTo, skipBrowserRedirect: Platform.OS !== 'web' },
       });
@@ -372,18 +367,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   const createCongregation = useCallback(async (name: string, city: string | null, memberName: string, memberEmail: string) => {
-    if (!supabase) return false;
     setBusy(true);
     setMessage('');
     try {
       let activeSession = session;
       if (!activeSession) {
-        const { data, error } = await supabase.auth.signInAnonymously({ options: { data: { display_name: memberName || 'Admin' } } });
+        const { data, error } = await db.auth.signInAnonymously({ options: { data: { display_name: memberName || 'Admin' } } });
         if (error) throw error;
         activeSession = data.session;
         setSession(activeSession);
       }
-      const { error } = await supabase.rpc('create_congregation', {
+      const { error } = await db.rpc('create_congregation', {
         congregation_name: name,
         congregation_city: city,
         member_name: memberName || 'Admin',
@@ -402,27 +396,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [load, session]);
 
   const joinCongregation = useCallback((congregationIdValue: string, memberName: string) => {
-    if (!supabase) return Promise.resolve(false);
     return run(
-      () => supabase!.rpc('join_congregation', { target_congregation: congregationIdValue, member_name: memberName || 'Participante' }),
+      () => db.rpc('join_congregation', { target_congregation: congregationIdValue, member_name: memberName || 'Participante' }),
       'Entrada confirmada com acesso de leitura.',
     );
   }, [run]);
 
   const redeemInvitation = useCallback((code: string, memberName: string) => {
-    if (!supabase) return Promise.resolve(false);
     return run(
-      () => supabase!.rpc('redeem_invitation', { invite_code: code.trim(), member_name: memberName || 'Participante' }),
+      () => db.rpc('redeem_invitation', { invite_code: code.trim(), member_name: memberName || 'Participante' }),
       'Convite aceito.',
     );
   }, [run]);
 
   const leaveCongregation = useCallback(async () => {
-    if (!supabase) return false;
     setBusy(true);
     setMessage('');
     try {
-      const { error } = await supabase.rpc('leave_congregation');
+      const { error } = await db.rpc('leave_congregation');
       if (error) throw error;
       setMessage('Você saiu da Comum Congregação.');
       await load();
@@ -443,16 +434,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   const requestAccess = useCallback((targetRole: 'write' | 'admin') => {
-    if (!supabase) return Promise.resolve(false);
-    return run(() => supabase!.rpc('request_access', { target_role: targetRole }), 'Solicitação enviada ao Admin.');
+    return run(() => db.rpc('request_access', { target_role: targetRole }), 'Solicitação enviada ao Admin.');
   }, [run]);
 
   const issueInvitation = useCallback(async (inviteRole: Role) => {
-    if (!supabase) return null;
     setBusy(true);
     setMessage('');
     try {
-      const { data, error } = await supabase.rpc('issue_invitation', { invite_role: inviteRole });
+      const { data, error } = await db.rpc('issue_invitation', { invite_role: inviteRole });
       if (error) throw error;
       setMessage('Convite gerado. Compartilhe o código.');
       return (data as string | null) ?? null;
@@ -470,7 +459,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setMessage('Use um Hino de 1 a 480 ou Coro no formato C1 a C6.');
       return false;
     }
-    if (!supabase) return false;
 
     // One execution per liturgical position in a service: the pure planner
     // decides whether to append or to correct the existing row and drop the
@@ -481,7 +469,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setMessage('');
     try {
       if (plan.kind === 'replace') {
-        const { error } = await supabase.rpc('update_performance', {
+        const { error } = await db.rpc('update_performance', {
           target_id: plan.targetId,
           song_kind: song.kind,
           song_number: song.number,
@@ -489,11 +477,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         });
         if (error) throw error;
         for (const duplicateId of plan.removeIds) {
-          const { error: removeError } = await supabase.rpc('remove_performance', { target_id: duplicateId });
+          const { error: removeError } = await db.rpc('remove_performance', { target_id: duplicateId });
           if (removeError) throw removeError;
         }
       } else {
-        const { error } = await invokePerformanceSubmission(submission, (args) => supabase!.rpc('append_performance', args));
+        const { error } = await invokePerformanceSubmission(submission, (args) => db.rpc('append_performance', args));
         if (error) throw error;
       }
     } catch (error) {
@@ -513,9 +501,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setMessage('Use um Hino de 1 a 480 ou Coro no formato C1 a C6.');
       return Promise.resolve(false);
     }
-    if (!supabase) return Promise.resolve(false);
     return run(
-      () => supabase!.rpc('update_performance', { target_id: id, song_kind: parsed.kind, song_number: parsed.number, liturgical_position: position }),
+      () => db.rpc('update_performance', { target_id: id, song_kind: parsed.kind, song_number: parsed.number, liturgical_position: position }),
       'Execução corrigida.',
     );
   }, [run]);

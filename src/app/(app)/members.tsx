@@ -10,7 +10,7 @@ import type { MemberListItem } from '@/domain/membership';
 import { isLastAdmin } from '@/lib/access-requests';
 import { capabilities, roleLabels } from '@/domain/permissions';
 import { runRpc } from '@/lib/rpc';
-import { supabase } from '@/lib/supabase';
+import { db } from '@/data/client';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button, Notice, Option, Page, useFocusOutline } from '@/components/kit';
 
@@ -72,9 +72,7 @@ export default function MembersScreen() {
   const selectedRequest = requests.find((request) => request.user_id === selectedMemberId) ?? null;
 
   function removeMember(member: MemberListItem) {
-    const client = supabase;
-    if (!client) return;
-    void run(() => client.rpc('remove_member', { target_user: member.user_id }), 'Membro removido.')
+    void run(() => db.rpc('remove_member', { target_user: member.user_id }), 'Membro removido.')
       .then((removed) => {
         if (removed) setSelectedMemberId(null);
       });

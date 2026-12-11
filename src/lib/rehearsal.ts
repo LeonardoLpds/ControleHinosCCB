@@ -1,6 +1,7 @@
 import { formatSongCode } from '../domain/song';
 import type { ServiceType, SongKind } from '../domain/song';
 import type { PerformanceRow, ServiceRow } from '../domain/service';
+import { db } from '../data/client';
 
 export type RehearsalStatus = 'pending' | 'done';
 
@@ -77,14 +78,8 @@ export function splitRehearsalItems(items: readonly RehearsalItem[]): {
   return { pending, done };
 }
 
-async function client() {
-  const { supabase } = await import('./supabase');
-  if (!supabase) throw new Error('Supabase não configurado.');
-  return supabase;
-}
-
 export async function fetchRehearsalItems(congregationId: string): Promise<RehearsalItem[]> {
-  const { data, error } = await (await client())
+  const { data, error } = await db
     .from('rehearsal_items')
     .select('*')
     .eq('congregation_id', congregationId)
@@ -99,7 +94,7 @@ export async function markForRehearsal(
   reason: string,
   performanceId: string | null = null,
 ): Promise<string> {
-  const { data, error } = await (await client()).rpc('mark_for_rehearsal', {
+  const { data, error } = await db.rpc('mark_for_rehearsal', {
     song_kind: kind,
     song_number: number,
     item_reason: reason,
@@ -110,11 +105,11 @@ export async function markForRehearsal(
 }
 
 export async function resolveRehearsalItem(id: string): Promise<void> {
-  const { error } = await (await client()).rpc('resolve_rehearsal_item', { item_id: id });
+  const { error } = await db.rpc('resolve_rehearsal_item', { item_id: id });
   if (error) throw new Error(error.message);
 }
 
 export async function reopenRehearsalItem(id: string): Promise<void> {
-  const { error } = await (await client()).rpc('reopen_rehearsal_item', { item_id: id });
+  const { error } = await db.rpc('reopen_rehearsal_item', { item_id: id });
   if (error) throw new Error(error.message);
 }
