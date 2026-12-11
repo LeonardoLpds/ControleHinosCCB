@@ -1,21 +1,15 @@
 import { formatSongCode } from '../domain/song';
 import type { ServiceType, SongKind } from '../domain/song';
+import type { PerformanceRow, ServiceRow } from '../domain/service';
 
 export type RehearsalStatus = 'pending' | 'done';
 
-export type RehearsalService = {
-  id: string;
-  service_date: string;
-  service_type: ServiceType;
-};
+export type RehearsalService = Pick<ServiceRow, 'id' | 'service_date' | 'service_type'>;
 
-export type RehearsalPerformance = {
-  id: string;
-  service_id: string;
-  kind: SongKind;
-  number: number;
-  ordinal: number;
-};
+export type RehearsalPerformance = Pick<
+  PerformanceRow,
+  'id' | 'service_id' | 'kind' | 'number' | 'ordinal'
+>;
 
 export type RehearsalItem = {
   id: string;

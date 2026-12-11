@@ -6,7 +6,7 @@ import { SymbolView } from 'expo-symbols';
 import { useCSSVariable } from 'uniwind';
 import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
-import type { Member } from '@/context/session-context';
+import type { MemberListItem } from '@/domain/membership';
 import { isLastAdmin } from '@/lib/access-requests';
 import { isAdmin, roleLabels } from '@/domain/permissions';
 import { runRpc } from '@/lib/rpc';
@@ -23,7 +23,7 @@ const memberRoleOptions = [
 const chevronIcon = { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' } as const;
 
 function MemberRow({ member, isCurrent, first, onPress }: {
-  member: Member;
+  member: MemberListItem;
   isCurrent: boolean;
   first: boolean;
   onPress: () => void;
@@ -71,7 +71,7 @@ export default function MembersScreen() {
   const selectedMember = members.find((member) => member.user_id === selectedMemberId) ?? null;
   const selectedRequest = requests.find((request) => request.user_id === selectedMemberId) ?? null;
 
-  function removeMember(member: Member) {
+  function removeMember(member: MemberListItem) {
     const client = supabase;
     if (!client) return;
     void run(() => client.rpc('remove_member', { target_user: member.user_id }), 'Membro removido.')
