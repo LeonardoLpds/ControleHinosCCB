@@ -24,6 +24,12 @@
   --color-scrim: rgba(0, 0, 0, 0.45);
 }
 
+/* Route headings receive focus programmatically, never by Tab: no ring. */
+[data-route-heading]:focus,
+[data-route-heading]:focus-visible {
+  outline: none;
+}
+
 @layer theme {
   :root {
     @variant light {

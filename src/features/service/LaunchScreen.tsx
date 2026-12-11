@@ -12,6 +12,7 @@ import { SelectMenu } from '@/components/launch/select-menu';
 import { SongKindTabs } from '@/components/launch/song-kind-tabs';
 import { RollingText } from '@/components/launch/rolling-text';
 import { MarkForRehearsalSheet } from '@/features/rehearsal/mark-for-rehearsal';
+import { routeHeadingProps } from '@/features/navigation/route-heading';
 import { useLaunch } from './use-launch';
 
 /** Visual composition of the launch screen. Behavior lives in `useLaunch`. */
@@ -70,6 +71,7 @@ export function LaunchScreen() {
             </View>
           </Pressable>
           <Text
+            {...routeHeadingProps}
             className="text-[12px] text-text"
             style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500', letterSpacing: 2 }}
           >
