@@ -8,7 +8,7 @@ import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import type { Member } from '@/context/session-context';
 import { isLastAdmin } from '@/lib/access-requests';
-import { isAdmin, roleLabels } from '@/lib/rbac';
+import { isAdmin, roleLabels } from '@/domain/permissions';
 import { runRpc } from '@/lib/rpc';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';

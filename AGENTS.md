@@ -28,7 +28,8 @@ Só declare uma tarefa pronta com a saída de `npm run verify` verde. Rode `veri
 - `src/components/` — UI reutilizável.
 - `src/context/` — providers React.
 - `src/hooks/` — hooks compartilhados.
-- `src/lib/` — domínio puro e testes (`*.test.ts`).
+- `src/domain/` — regras puras de domínio e testes (`*.test.ts`).
+- `src/lib/` — I/O e helpers de dados.
 - `supabase/` — migrations e testes pgTAP.
 - `e2e/` — specs Playwright.
 - `scripts/` — automação de verificação e scaffolding.

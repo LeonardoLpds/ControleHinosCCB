@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canWrite, drawerItems, initialRoute, isAdmin, resolveAccess, roleLabel, type Role } from '../rbac';
+import { canWrite, drawerItems, initialRoute, isAdmin, resolveAccess, roleLabel, type Role } from '../permissions';
 
 describe('initial route by role', () => {
   it('sends unauthenticated or membership-less users to the inicial screen', () => {

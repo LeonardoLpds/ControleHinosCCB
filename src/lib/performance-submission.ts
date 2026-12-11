@@ -1,5 +1,5 @@
-import { parseSong } from './domain';
-import type { Position, ServiceType } from './domain';
+import { parseSong } from '../domain/song';
+import type { Position, ServiceType } from '../domain/song';
 
 export type PerformanceContext = Readonly<{
   serviceDate: string;

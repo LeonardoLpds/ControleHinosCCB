@@ -8,7 +8,7 @@ import {
   serviceLabels,
   serviceTypes,
   validateSongRange,
-} from '../domain';
+} from '../song';
 
 describe('song input', () => {
   it('accepts hymns and choruses as distinct kinds', () => {

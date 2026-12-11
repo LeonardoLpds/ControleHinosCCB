@@ -1,5 +1,5 @@
-import { formatSongCode } from './domain';
-import type { ServiceType, SongKind } from './domain';
+import { formatSongCode } from '../domain/song';
+import type { ServiceType, SongKind } from '../domain/song';
 
 export type RehearsalStatus = 'pending' | 'done';
 

@@ -15,10 +15,10 @@ import {
   serviceLabels,
   serviceTypes,
   validateSongRange,
-} from '@/lib/domain';
-import { formatDateBR, todayIso } from '@/lib/date';
-import { canWrite } from '@/lib/rbac';
-import type { Position, ServiceType, SongKind } from '@/lib/domain';
+} from '@/domain/song';
+import { formatDateBR, todayIso } from '@/domain/date';
+import { canWrite } from '@/domain/permissions';
+import type { Position, ServiceType, SongKind } from '@/domain/song';
 import { createPerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
 import {

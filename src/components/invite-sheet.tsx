@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import { buildInviteUrl, copyAndShareInvite } from '@/lib/invites';
-import { roleLabels, type Role } from '@/lib/rbac';
+import { roleLabels, type Role } from '@/domain/permissions';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/kit';
 

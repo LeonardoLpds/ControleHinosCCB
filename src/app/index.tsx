@@ -5,7 +5,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { useSession } from '@/context/session-context';
-import { initialRoute } from '@/lib/rbac';
+import { initialRoute } from '@/domain/permissions';
 import { extractInviteCode } from '@/lib/invites';
 import { supabase } from '@/lib/supabase';
 import { Button, ListRow, Notice, Page, TextField } from '@/components/kit';

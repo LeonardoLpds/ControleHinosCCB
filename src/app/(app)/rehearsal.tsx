@@ -3,8 +3,8 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/typography';
 import { useFocusEffect } from 'expo-router';
 import { useSession } from '@/context/session-context';
-import { validateSongRange } from '@/lib/domain';
-import type { SongKind } from '@/lib/domain';
+import { validateSongRange } from '@/domain/song';
+import type { SongKind } from '@/domain/song';
 import {
   fetchRehearsalItems,
   formatRehearsalBadge,
@@ -15,7 +15,7 @@ import {
 } from '@/lib/rehearsal';
 import type { RehearsalItem } from '@/lib/rehearsal';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import { canWrite } from '@/lib/rbac';
+import { canWrite } from '@/domain/permissions';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button, Notice, Option, Page, TextField, useFocusOutline } from '@/components/kit';
 

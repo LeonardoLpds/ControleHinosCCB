@@ -13,7 +13,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { SessionProvider, useSession } from '@/context/session-context';
 import { ThemeProvider, useTheme } from '@/context/theme-context';
-import { resolveAccess } from '@/lib/rbac';
+import { resolveAccess } from '@/domain/permissions';
 
 SplashScreen.preventAutoHideAsync();
 

@@ -5,7 +5,7 @@ import { useCSSVariable } from 'uniwind';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/kit';
 import { Text } from '@/components/ui/typography';
-import { dateToIso, isoToDate } from '@/lib/date';
+import { dateToIso, isoToDate } from '@/domain/date';
 import { dateFieldAccessibleName, dateFieldDisplay } from './date-field.types';
 import type { DateFieldProps } from './date-field.types';
 

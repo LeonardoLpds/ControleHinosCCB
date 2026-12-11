@@ -1,4 +1,4 @@
-import { formatDateBR } from '@/lib/date';
+import { formatDateBR } from '@/domain/date';
 
 export type DateFieldProps = {
   /** yyyy-MM-dd, or '' when empty. */

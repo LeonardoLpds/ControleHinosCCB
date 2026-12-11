@@ -16,8 +16,8 @@ import { useSession } from '@/context/session-context';
 import { useTheme } from '@/context/theme-context';
 import { useBreakpoints } from '@/hooks/use-breakpoints';
 import { getAccountLinkLabel } from '@/lib/account-recovery';
-import { formatDateBR, todayIso } from '@/lib/date';
-import { drawerItems, isAdmin, roleLabel, type DrawerItemKey } from '@/lib/rbac';
+import { formatDateBR, todayIso } from '@/domain/date';
+import { drawerItems, isAdmin, roleLabel, type DrawerItemKey } from '@/domain/permissions';
 
 const triggerId = 'drawer-trigger';
 
