@@ -39,6 +39,7 @@ Só declare uma tarefa pronta com a saída de `npm run verify` verde. Rode `veri
 - RLS é a autoridade de autorização: toda tabela exposta precisa de policy; validação no cliente é só UX.
 - `android/` e `ios/` são gerados (Continuous Native Generation). Nunca edite à mão; configure em `app.json` e config plugins.
 - Prefira módulos Expo recomendados a bibliotecas de terceiros.
+- `supabase/schema.sql` é gerado, nunca editado à mão; rode `npm run schema:dump` depois de migration nova.
 
 ## Skills de agente
 
