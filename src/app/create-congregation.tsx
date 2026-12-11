@@ -18,7 +18,6 @@ export default function CreateCongregationScreen() {
   const { name, congregationName } = useLocalSearchParams<{ name?: string; congregationName?: string }>();
   const { configured, message, busy, setMessage, createCongregation } = useSession();
   const [email, setEmail] = useState('');
-  const [submitting, setSubmitting] = useState(false);
 
   const memberName = (name ?? '').trim();
   const congregation = (congregationName ?? '').trim() || 'Comum Congregação';
@@ -36,13 +35,8 @@ export default function CreateCongregationScreen() {
       setMessage('Configure um projeto Supabase para criar a Comum Congregação.');
       return;
     }
-    setSubmitting(true);
-    try {
-      const created = await createCongregation(congregation, null, memberName || 'Admin', memberEmail);
-      if (created) router.replace('/(app)/launch' as Href);
-    } finally {
-      setSubmitting(false);
-    }
+    const created = await createCongregation(congregation, null, memberName || 'Admin', memberEmail);
+    if (created) router.replace('/(app)/launch' as Href);
   }
 
   return <Page width="form" edges={['top', 'bottom']}>
@@ -76,7 +70,7 @@ export default function CreateCongregationScreen() {
         onSubmitEditing={() => void enter()}
       />
       <Button label="Entrar" testID="create-congregation-submit" onPress={() => void enter()} />
-      {submitting || busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
+      {busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
     </View>
   </Page>;
 }

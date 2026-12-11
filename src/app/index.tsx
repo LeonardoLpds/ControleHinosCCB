@@ -120,29 +120,26 @@ export default function InicialScreen() {
       setMessage('Informe seu nome e a Comum Congregação.');
       return;
     }
-    setSubmitting(true);
-    setMessage('');
-    try {
-      let congregationId = selected?.id ?? null;
-      if (!congregationId) {
-        const found = await findCongregationByName(congregationName);
-        if (!found.ok) throw found.error;
-        congregationId = found.value;
-      }
-      if (!congregationId) {
-        router.push({ pathname: '/create-congregation', params: { name: memberName, congregationName } } as unknown as Href);
+    let congregationId = selected?.id ?? null;
+    if (!congregationId) {
+      setSubmitting(true);
+      const found = await findCongregationByName(congregationName);
+      setSubmitting(false);
+      if (!found.ok) {
+        setMessage(found.error.message);
         return;
       }
-      if (!session) {
-        const started = await startAnonymous(memberName);
-        if (!started) return;
-      }
-      await joinCongregation(congregationId, memberName);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível concluir. Tente novamente.');
-    } finally {
-      setSubmitting(false);
+      congregationId = found.value;
     }
+    if (!congregationId) {
+      router.push({ pathname: '/create-congregation', params: { name: memberName, congregationName } } as unknown as Href);
+      return;
+    }
+    if (!session) {
+      const started = await startAnonymous(memberName);
+      if (!started) return;
+    }
+    await joinCongregation(congregationId, memberName);
   }
 
   return <Page width="home" center edges={['top', 'bottom']}>

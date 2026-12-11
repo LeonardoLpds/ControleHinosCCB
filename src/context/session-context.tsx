@@ -4,7 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import type { AppError } from '@/data/client';
+import type { AppError, Result } from '@/data/client';
 import { isSupabaseConfigured, db, toAppError, toUserMessage } from '@/data/client';
 import { decideLoadOutcome } from '@/data/load-outcome';
 import type { CongregationChangePayload } from '@/data/realtime';
@@ -55,6 +55,13 @@ async function openOAuthUrl(url: string | null, redirectTo: string): Promise<Err
   const result = await WebBrowser.openAuthSessionAsync(url, redirectTo);
   if (result.type !== 'success' || !result.url) return new Error('Acesso cancelado.');
   return completeOAuthRedirect(result.url);
+}
+
+/** Converts a Supabase `{ data, error }` response into a `Result`. */
+function toResult<T>(response: { data: T; error: unknown }): Result<T> {
+  return response.error
+    ? { ok: false, error: toAppError(response.error) }
+    : { ok: true, value: response.data };
 }
 
 // The session queries live outside the component so the initial load and the
@@ -118,6 +125,14 @@ function performanceTouchesServices(
   const changed = [next.service_id, previous.service_id].filter((id): id is string => Boolean(id));
   return changed.length === 0 || changed.some((id) => serviceIds.has(id));
 }
+
+type ExecuteOptions = {
+  successMessage?: string;
+  /** Runs after a successful action, before `busy` is cleared. */
+  afterSuccess?: () => Promise<void>;
+  /** Action-specific user message for an error; defaults to `toUserMessage`. */
+  errorMessage?: (error: AppError) => string;
+};
 
 export type Membership = Pick<MemberRow, 'congregation_id' | 'role' | 'display_name'>;
 export type MembershipWithCongregation = Membership & { congregationName: string | null };
@@ -438,36 +453,58 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     refreshServices, refreshPerformances, refreshMembership, refreshMembers, refreshRequests,
   ]);
 
-  const run = useCallback(async (action: () => PromiseLike<unknown>, success: string) => {
+  // The action may have just started a session (anonymous join/invite):
+  // read the current user id so the reload never uses a stale closure.
+  const reloadSession = useCallback(async () => {
+    const { data } = await db.auth.getSession();
+    await load(data.session?.user.id);
+  }, [load]);
+
+  /**
+   * Single execution path for every mutating command: one busy flag, one
+   * message slot, one normalized error and one `finally`.
+   */
+  const execute = useCallback(async <T,>(
+    action: () => Promise<Result<T>>,
+    options?: ExecuteOptions,
+  ): Promise<Result<T>> => {
     setBusy(true);
     setMessage('');
     try {
-      const result = await action() as { error?: { message: string }; data?: unknown };
-      if (result?.error) throw result.error;
-      setMessage(success);
-      // The action may have just started a session (anonymous join/invite):
-      // read the current user id so the reload never uses a stale closure.
-      const { data } = await db.auth.getSession();
-      await load(data.session?.user.id);
-      return true;
+      const result = await action();
+      if (!result.ok) {
+        setMessage(options?.errorMessage?.(result.error) ?? toUserMessage(result.error));
+        return result;
+      }
+      if (options?.successMessage) setMessage(options.successMessage);
+      await options?.afterSuccess?.();
+      return result;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível concluir. Tente novamente.');
-      return false;
+      const appError = toAppError(error);
+      setMessage(options?.errorMessage?.(appError) ?? toUserMessage(appError));
+      return { ok: false, error: appError };
     } finally {
       setBusy(false);
     }
-  }, [load]);
+  }, []);
+
+  const run = useCallback((action: () => PromiseLike<unknown>, success: string) => {
+    return execute(async () => {
+      const response = await action() as { error?: unknown; data?: unknown } | null | undefined;
+      if (response?.error) return { ok: false, error: toAppError(response.error) };
+      return { ok: true, value: response?.data };
+    }, { successMessage: success, afterSuccess: reloadSession }).then((result) => result.ok);
+  }, [execute, reloadSession]);
 
   const startAnonymous = useCallback(async (displayName: string) => {
-    const { data, error } = await db.auth.signInAnonymously({ options: { data: { display_name: displayName || 'Participante' } } });
-    if (error) {
-      setMessage(error.message);
-      return false;
-    }
-    setSession(data.session);
-    setMessage('Sessão anônima iniciada.');
-    return true;
-  }, []);
+    const result = await execute(async () => {
+      const { data, error } = await db.auth.signInAnonymously({ options: { data: { display_name: displayName || 'Participante' } } });
+      if (error) return { ok: false, error: toAppError(error) };
+      setSession(data.session);
+      return { ok: true, value: data.session };
+    }, { successMessage: 'Sessão anônima iniciada.' });
+    return result.ok;
+  }, [execute]);
 
   const sendEmailLink = useCallback(async (email: string, displayName?: string) => {
     if (!isValidEmail(email)) {
@@ -476,11 +513,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     const redirect = authRedirectUrl();
     const metadata = displayName ? { data: { display_name: displayName } } : {};
-    return run(
-      () => db.auth.signInWithOtp({ email: normalizeEmail(email), options: { emailRedirectTo: redirect, ...metadata } }),
-      'Link de acesso enviado. Confirme o e-mail para entrar.',
+    const result = await execute(
+      () => db.auth.signInWithOtp({ email: normalizeEmail(email), options: { emailRedirectTo: redirect, ...metadata } }).then(toResult),
+      {
+        successMessage: 'Link de acesso enviado. Confirme o e-mail para entrar.',
+        afterSuccess: reloadSession,
+      },
     );
-  }, [run]);
+    return result.ok;
+  }, [execute, reloadSession]);
 
   const signInWithPassword = useCallback(async (email: string, password: string) => {
     if (!isValidEmail(email)) {
@@ -491,43 +532,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setMessage('Informe a senha.');
       return false;
     }
-    setBusy(true);
-    setMessage('');
-    try {
+    const result = await execute(async () => {
       const { data, error } = await db.auth.signInWithPassword({ email: normalizeEmail(email), password });
-      if (error) throw error;
+      if (error) return { ok: false, error: toAppError(error) };
       setSession(data.session);
-      setMessage('Acesso confirmado.');
-      return true;
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível entrar. Tente novamente.');
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+      return { ok: true, value: data.session };
+    }, { successMessage: 'Acesso confirmado.' });
+    return result.ok;
+  }, [execute]);
 
   const signInWithGoogle = useCallback(async () => {
-    setBusy(true);
-    setMessage('');
-    try {
+    const result = await execute(async () => {
       const redirectTo = authRedirectUrl();
       const { data, error } = await db.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo, skipBrowserRedirect: Platform.OS !== 'web' },
       });
-      if (error) throw error;
+      if (error) return { ok: false, error: toAppError(error) };
       const oauthError = await openOAuthUrl(data.url ?? null, redirectTo);
-      if (oauthError) throw oauthError;
-      setMessage('Acesso com Google confirmado.');
-      return true;
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível entrar com Google.');
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+      if (oauthError) return { ok: false, error: toAppError(oauthError) };
+      return { ok: true, value: undefined };
+    }, { successMessage: 'Acesso com Google confirmado.' });
+    return result.ok;
+  }, [execute]);
 
   const linkAccount = useCallback(async (email: string, password: string) => {
     if (!session) return false;
@@ -539,63 +566,63 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setMessage('Defina uma senha.');
       return false;
     }
-    return run(
-      () => db.auth.updateUser({ email: normalizeEmail(email), password }, { emailRedirectTo: authRedirectUrl() }),
-      'Confirme o e-mail para concluir o vínculo da conta.',
+    const result = await execute(
+      async () => {
+        const { data, error } = await db.auth.updateUser(
+          { email: normalizeEmail(email), password },
+          { emailRedirectTo: authRedirectUrl() },
+        );
+        return error ? { ok: false, error: toAppError(error) } : { ok: true, value: data };
+      },
+      {
+        successMessage: 'Confirme o e-mail para concluir o vínculo da conta.',
+        afterSuccess: reloadSession,
+      },
     );
-  }, [run, session]);
+    return result.ok;
+  }, [execute, reloadSession, session]);
 
   const linkGoogle = useCallback(async () => {
     if (!session) return false;
-    setBusy(true);
-    setMessage('');
-    try {
+    const result = await execute(async () => {
       const redirectTo = authRedirectUrl();
       const { data, error } = await db.auth.linkIdentity({
         provider: 'google',
         options: { redirectTo, skipBrowserRedirect: Platform.OS !== 'web' },
       });
-      if (error) throw error;
+      if (error) return { ok: false, error: toAppError(error) };
       const oauthError = await openOAuthUrl(data.url ?? null, redirectTo);
-      if (oauthError) throw oauthError;
-      setMessage('Conta Google vinculada.');
-      return true;
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível vincular o Google.');
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }, [session]);
+      if (oauthError) return { ok: false, error: toAppError(oauthError) };
+      return { ok: true, value: undefined };
+    }, { successMessage: 'Conta Google vinculada.' });
+    return result.ok;
+  }, [execute, session]);
 
   const createCongregation = useCallback(async (name: string, city: string | null, memberName: string, memberEmail: string) => {
-    setBusy(true);
-    setMessage('');
-    try {
+    let activeUserId: string | undefined;
+    const result = await execute(async () => {
       let activeSession = session;
       if (!activeSession) {
         const { data, error } = await db.auth.signInAnonymously({ options: { data: { display_name: memberName || 'Admin' } } });
-        if (error) throw error;
+        if (error) return { ok: false, error: toAppError(error) };
         activeSession = data.session;
         setSession(activeSession);
       }
+      activeUserId = activeSession?.user.id;
       const { error } = await db.rpc('create_congregation', {
         congregation_name: name,
         congregation_city: city,
         member_name: memberName || 'Admin',
         member_email: normalizeEmail(memberEmail),
       });
-      if (error) throw error;
-      setMessage('Comum Congregação criada.');
-      await load(activeSession?.user.id);
-      return true;
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível concluir. Tente novamente.');
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }, [load, session]);
+      if (error) return { ok: false, error: toAppError(error) };
+      return { ok: true, value: undefined };
+    }, {
+      successMessage: 'Comum Congregação criada.',
+      afterSuccess: async () => { await load(activeUserId); },
+    });
+    return result.ok;
+  }, [execute, load, session]);
 
   const joinCongregation = useCallback((congregationIdValue: string, memberName: string) => {
     return run(
@@ -612,48 +639,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [run]);
 
   const leaveCongregation = useCallback(async () => {
-    setBusy(true);
-    setMessage('');
-    try {
-      const { error } = await db.rpc('leave_congregation');
-      if (error) throw error;
-      setMessage('Você saiu da Comum Congregação.');
-      await load();
-      return true;
-    } catch (error) {
-      const detail = error instanceof Error
-        ? error.message
-        : typeof error === 'object' && error !== null && 'message' in error
-          ? String(error.message)
-          : '';
-      setMessage(detail.includes('transfer_last_confirmed_admin_first')
-        ? 'Você é o último admin desta Comum Congregação. Promova outro membro a admin antes de sair.'
-        : detail || 'Não foi possível sair da Comum Congregação.');
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }, [load]);
+    const result = await execute(
+      async () => toResult(await db.rpc('leave_congregation')),
+      {
+        successMessage: 'Você saiu da Comum Congregação.',
+        afterSuccess: async () => { await load(); },
+        errorMessage: (error) => error.message.includes('transfer_last_confirmed_admin_first')
+          ? 'Você é o último admin desta Comum Congregação. Promova outro membro a admin antes de sair.'
+          : toUserMessage(error),
+      },
+    );
+    return result.ok;
+  }, [execute, load]);
 
   const requestAccess = useCallback((targetRole: 'write' | 'admin') => {
     return run(() => db.rpc('request_access', { target_role: targetRole }), 'Solicitação enviada ao Admin.');
   }, [run]);
 
   const issueInvitation = useCallback(async (inviteRole: Role) => {
-    setBusy(true);
-    setMessage('');
-    try {
-      const { data, error } = await db.rpc('issue_invitation', { invite_role: inviteRole });
-      if (error) throw error;
-      setMessage('Convite gerado. Compartilhe o código.');
-      return (data as string | null) ?? null;
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível gerar o convite.');
-      return null;
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+    const result = await execute(
+      async () => toResult(await db.rpc('issue_invitation', { invite_role: inviteRole })),
+      { successMessage: 'Convite gerado. Compartilhe o código.' },
+    );
+    return result.ok ? result.value ?? null : null;
+  }, [execute]);
 
   const appendSong = useCallback(async (submission: PerformanceSubmission) => {
     const song = parseSong(submission.value);
@@ -667,9 +676,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // duplicates left by the old append-only behavior.
     const plan = planSubmission(services, performances, submission);
 
-    setBusy(true);
-    setMessage('');
-    try {
+    const result = await execute(async () => {
       if (plan.kind === 'replace') {
         const { error } = await db.rpc('update_performance', {
           target_id: plan.targetId,
@@ -677,25 +684,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           song_number: song.number,
           liturgical_position: submission.position,
         });
-        if (error) throw error;
+        if (error) return { ok: false, error: toAppError(error) };
         for (const duplicateId of plan.removeIds) {
           const { error: removeError } = await db.rpc('remove_performance', { target_id: duplicateId });
-          if (removeError) throw removeError;
+          if (removeError) return { ok: false, error: toAppError(removeError) };
         }
       } else {
         const { error } = await invokePerformanceSubmission(submission, (args) => db.rpc('append_performance', args));
-        if (error) throw error;
+        if (error) return { ok: false, error: toAppError(error) };
       }
-    } catch (error) {
-      setBusy(false);
-      setMessage(`Falha ao salvar. O rascunho foi mantido: ${error instanceof Error ? error.message : 'erro de conexão'}`);
-      return false;
-    }
-    setBusy(false);
-    setMessage(plan.kind === 'replace' ? 'Execução corrigida.' : 'Execução registrada.');
-    await load();
-    return true;
-  }, [load, performances, services]);
+      return { ok: true, value: undefined };
+    }, {
+      successMessage: plan.kind === 'replace' ? 'Execução corrigida.' : 'Execução registrada.',
+      afterSuccess: async () => { await load(); },
+      errorMessage: (error) => `Falha ao salvar. O rascunho foi mantido: ${error.message || 'erro de conexão'}`,
+    });
+    return result.ok;
+  }, [execute, load, performances, services]);
 
   const saveCorrection = useCallback((id: string, value: string, position: Position) => {
     const parsed = parseSong(value);
