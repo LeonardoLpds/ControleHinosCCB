@@ -32,7 +32,7 @@ function MemberRow({ member, isCurrent, first, onPress }: {
     <Pressable
       testID={`member-row-${member.user_id}`}
       accessibilityRole="button"
-      accessibilityLabel={`${member.display_name}, ${roleLabels[member.role]}`}
+      accessibilityLabel={`${member.display_name}${isCurrent ? ' (você)' : ''}, ${roleLabels[member.role]}`}
       onPress={onPress}
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
@@ -43,7 +43,7 @@ function MemberRow({ member, isCurrent, first, onPress }: {
         <Text numberOfLines={1} className="text-[14px] font-medium text-text">{member.display_name}</Text>
         {isCurrent ? <Text className="text-[8px] uppercase tracking-[1.2px] text-textSecondary">(você)</Text> : null}
       </View>
-      <Text className="text-[8px] uppercase tracking-[1.2px] text-textSecondary">{roleLabels[member.role]}</Text>
+      <Text className="text-[8px] uppercase tracking-[1.2px] text-textSecondary">{` ${roleLabels[member.role]}`}</Text>
       <SymbolView
         name={chevronIcon}
         size={14}

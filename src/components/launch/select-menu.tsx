@@ -74,7 +74,7 @@ export function SelectMenu({
           className="text-[9px] uppercase tracking-[2px] text-textTertiary"
           style={{ fontFamily: 'Archivo', fontWeight: '500' }}
         >
-          {label}
+          {`${label} `}
         </Text>
         <View className="flex-row items-center gap-2">
           {animateValue ? (
@@ -94,13 +94,11 @@ export function SelectMenu({
               {selectedLabel}
             </Text>
           )}
-          <Text
-            aria-hidden
-            className="text-[12px] text-textTertiary"
-            style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
-          >
-            ⌄
-          </Text>
+          {/* Drawn chevron: a text glyph would leak into the visible name. */}
+          <View
+            className="mb-[3px] h-[7px] w-[7px] border-b border-r border-textTertiary"
+            style={{ transform: [{ rotate: open ? '-135deg' : '45deg' }] }}
+          />
         </View>
       </Pressable>
 
