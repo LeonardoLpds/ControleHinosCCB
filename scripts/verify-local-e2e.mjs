@@ -1,6 +1,10 @@
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const congregationId = 'f1000000-0000-0000-0000-000000000001';
+const schemaPath = new URL('../supabase/schema.sql', import.meta.url);
 const run = (command, args, { capture = false, ...options } = {}) => {
   const result = spawnSync(command, args, { encoding: 'utf8', ...options });
   if (result.error || result.status !== 0) {
@@ -18,6 +22,18 @@ try {
   run('npx', ['--yes', 'supabase', 'start', '-x', 'studio,imgproxy'], { stdio: 'ignore' });
   stackStarted = true;
   run('npx', ['--yes', 'supabase', 'db', 'reset']);
+
+  const dumpDir = mkdtempSync(join(tmpdir(), 'supabase-schema-'));
+  try {
+    const dumpPath = join(dumpDir, 'schema.sql');
+    run('npx', ['--yes', 'supabase', 'db', 'dump', '--schema', 'public', '-f', dumpPath], { stdio: 'ignore' });
+    if (readFileSync(dumpPath, 'utf8') !== readFileSync(schemaPath, 'utf8')) {
+      throw new Error('schema.sql desatualizado: rode npm run schema:dump');
+    }
+  } finally {
+    rmSync(dumpDir, { recursive: true, force: true });
+  }
+
   run('npx', ['--yes', 'supabase', 'test', 'db']);
   run('npx', ['--yes', 'supabase', 'db', 'query',
     `insert into public.congregations (id, name, city) values ('${congregationId}', 'Comum de Verificação', 'Campinas') on conflict (id) do nothing`], { stdio: 'ignore' });

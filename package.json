@@ -59,7 +59,8 @@
     "test": "vitest run",
     "verify": "npm run typecheck && npm run lint && npm test && npm run web:export",
     "web:export": "expo export --platform web",
-    "verify:local-e2e": "node ./scripts/verify-local-e2e.mjs"
+    "verify:local-e2e": "node ./scripts/verify-local-e2e.mjs",
+    "schema:dump": "npx supabase db dump --schema public -f supabase/schema.sql"
   },
   "private": true
 }
