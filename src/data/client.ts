@@ -72,6 +72,24 @@ function isPostgrestError(value: unknown): value is { code: string; message: str
     && typeof value.hint === 'string';
 }
 
+/** The `{ data, error }` shape every Supabase query resolves to. */
+export type QueryResponse = { data: unknown; error: unknown };
+
+/**
+ * Runs a Supabase query lazily and normalizes the outcome into a `Result`.
+ * The query runs inside the boundary, so a synchronous client failure (for
+ * example an unconfigured environment) also becomes an `AppError`.
+ */
+export async function runQuery<T>(query: () => PromiseLike<QueryResponse>): Promise<Result<T>> {
+  try {
+    const { data, error } = await query();
+    if (error) return { ok: false, error: toAppError(error) };
+    return { ok: true, value: data as T };
+  } catch (error) {
+    return { ok: false, error: toAppError(error) };
+  }
+}
+
 /** Normalizes anything thrown by the data layer into an `AppError`. */
 export function toAppError(error: unknown): AppError {
   if (isPostgrestError(error)) {

@@ -21,12 +21,9 @@ import { capabilities } from '@/domain/permissions';
 import type { Position, ServiceType, SongKind } from '@/domain/song';
 import { createPerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
-import {
-  formatRehearsalBadge,
-  getServicePerformances,
-  markForRehearsal,
-} from '@/lib/rehearsal';
+import { formatRehearsalBadge, getServicePerformances } from '@/lib/rehearsal';
 import type { RehearsalPerformance } from '@/lib/rehearsal';
+import { markForRehearsal } from '@/data/rehearsal';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
 import { Keypad } from '@/components/launch/keypad';
@@ -203,13 +200,14 @@ export default function LaunchScreen() {
     setSavingRehearsal(true);
     setRehearsalError('');
     void markForRehearsal(target.kind, target.number, reason, target.id)
-      .then(() => {
+      .then((result) => {
+        if (!result.ok) {
+          setRehearsalError(result.error.message);
+          return;
+        }
         setRehearsalTarget(null);
         setRehearsalReason('');
         focusInput();
-      })
-      .catch((error: unknown) => {
-        setRehearsalError(error instanceof Error ? error.message : 'Não foi possível marcar para ensaio.');
       })
       .finally(() => setSavingRehearsal(false));
   }

@@ -1,7 +1,6 @@
 import { formatSongCode } from '../domain/song';
 import type { ServiceType, SongKind } from '../domain/song';
 import type { PerformanceRow, ServiceRow } from '../domain/service';
-import { db } from '../data/client';
 
 export type RehearsalStatus = 'pending' | 'done';
 
@@ -78,38 +77,3 @@ export function splitRehearsalItems(items: readonly RehearsalItem[]): {
   return { pending, done };
 }
 
-export async function fetchRehearsalItems(congregationId: string): Promise<RehearsalItem[]> {
-  const { data, error } = await db
-    .from('rehearsal_items')
-    .select('*')
-    .eq('congregation_id', congregationId)
-    .order('created_at', { ascending: false });
-  if (error) throw new Error(error.message);
-  return (data ?? []) as RehearsalItem[];
-}
-
-export async function markForRehearsal(
-  kind: SongKind,
-  number: number,
-  reason: string,
-  performanceId: string | null = null,
-): Promise<string> {
-  const { data, error } = await db.rpc('mark_for_rehearsal', {
-    song_kind: kind,
-    song_number: number,
-    item_reason: reason,
-    target_performance: performanceId,
-  });
-  if (error) throw new Error(error.message);
-  return data as string;
-}
-
-export async function resolveRehearsalItem(id: string): Promise<void> {
-  const { error } = await db.rpc('resolve_rehearsal_item', { item_id: id });
-  if (error) throw new Error(error.message);
-}
-
-export async function reopenRehearsalItem(id: string): Promise<void> {
-  const { error } = await db.rpc('reopen_rehearsal_item', { item_id: id });
-  if (error) throw new Error(error.message);
-}

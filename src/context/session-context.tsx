@@ -9,6 +9,7 @@ import { isSupabaseConfigured, db, toAppError, toUserMessage } from '@/data/clie
 import { decideLoadOutcome } from '@/data/load-outcome';
 import type { CongregationChangePayload } from '@/data/realtime';
 import { subscribeToCongregation } from '@/data/realtime';
+import { listMembers } from '@/data/members';
 import { parseSong } from '@/domain/song';
 import type { Position } from '@/domain/song';
 import { planSubmission } from '@/domain/submission';
@@ -87,8 +88,9 @@ function queryPerformances(serviceIds: string[]) {
     .order('ordinal');
 }
 
-function queryMembers() {
-  return db.rpc('list_members');
+async function queryMembers(): Promise<{ data: MemberListItem[] | null; error?: unknown }> {
+  const result = await listMembers();
+  return result.ok ? { data: result.value } : { data: null, error: result.error };
 }
 
 function queryRequests(congregationId: string) {

@@ -4,7 +4,8 @@ import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { Text } from '@/components/ui/typography';
 import { Notice, Page } from '@/components/kit';
-import { db, isSupabaseConfigured } from '@/data/client';
+import { isSupabaseConfigured } from '@/data/client';
+import { completeAuthRedirect } from '@/data/auth';
 
 export default function AuthCallback() {
   const url = Linking.useURL();
@@ -19,15 +20,14 @@ export default function AuthCallback() {
     const accessToken = tokens.get('access_token') ?? params.get('access_token') ?? parsed.queryParams?.access_token;
     const refreshToken = tokens.get('refresh_token') ?? params.get('refresh_token') ?? parsed.queryParams?.refresh_token;
     const code = parsed.queryParams?.code;
-    const complete = code && typeof code === 'string'
-      ? db.auth.exchangeCodeForSession(code)
-      : typeof accessToken === 'string' && typeof refreshToken === 'string'
-        ? db.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
-        : Promise.resolve({ error: new Error('O link de confirmação não contém uma sessão válida.') });
-    void complete.then(({ error: authError }) => {
-      if (authError) setError(authError.message);
+    void completeAuthRedirect({
+      code: typeof code === 'string' ? code : undefined,
+      accessToken: typeof accessToken === 'string' ? accessToken : undefined,
+      refreshToken: typeof refreshToken === 'string' ? refreshToken : undefined,
+    }).then((result) => {
+      if (!result.ok) setError(result.error.message);
       else router.replace('/');
-    }).catch((authError: unknown) => setError(authError instanceof Error ? authError.message : 'Não foi possível concluir o acesso.'));
+    });
   }, [url]);
 
   return <Page width="form" edges={['top', 'bottom']}>

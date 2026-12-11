@@ -7,14 +7,14 @@ import * as Linking from 'expo-linking';
 import { useSession } from '@/context/session-context';
 import { initialRoute } from '@/domain/permissions';
 import { extractInviteCode } from '@/lib/invites';
-import { db } from '@/data/client';
+import { findCongregationByName, searchCongregations } from '@/data/congregation';
+import type { CongregationSuggestion } from '@/data/congregation';
 import { Button, ListRow, Notice, Page, TextField } from '@/components/kit';
 import { HomeTitle } from '@/components/home-title';
 import { SessionLoadError } from '@/components/session-load-error';
 import { RedeemInviteModal } from '@/components/redeem-invite-modal';
 import { SignInModal } from '@/components/account-modals';
 
-type CongregationSuggestion = { id: string; name: string; city: string | null; score: number };
 type Panel = 'account' | null;
 
 const SEARCH_DEBOUNCE_MS = 200;
@@ -64,14 +64,14 @@ export default function InicialScreen() {
     const sequence = ++searchSequence.current;
     const timer = setTimeout(() => {
       if (!configured) return;
-      db.rpc('search_congregations', { query_text: query }).then(({ data, error }) => {
+      void searchCongregations(query).then((result) => {
         if (sequence !== searchSequence.current) return;
-        if (error) {
+        if (!result.ok) {
           setSuggestionsByQuery({ query, items: [] });
-          setMessage(error.message);
+          setMessage(result.error.message);
           return;
         }
-        setSuggestionsByQuery({ query, items: (data ?? []) as CongregationSuggestion[] });
+        setSuggestionsByQuery({ query, items: result.value });
       });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -125,9 +125,9 @@ export default function InicialScreen() {
     try {
       let congregationId = selected?.id ?? null;
       if (!congregationId) {
-        const { data, error } = await db.rpc('find_exact_congregation', { query_text: congregationName });
-        if (error) throw error;
-        congregationId = (data as string | null) ?? null;
+        const found = await findCongregationByName(congregationName);
+        if (!found.ok) throw found.error;
+        congregationId = found.value;
       }
       if (!congregationId) {
         router.push({ pathname: '/create-congregation', params: { name: memberName, congregationName } } as unknown as Href);
