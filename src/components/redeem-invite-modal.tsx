@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Text } from '@/components/ui/typography';
-import { useIdentity, useSessionActions } from '@/context/session-context';
+import { useSessionActions } from '@/context/session-context';
+import { useInviteRedemption } from '@/hooks/use-invite-redemption';
 import { extractInviteCode } from '@/lib/invites';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button, Notice, TextField } from '@/components/kit';
@@ -23,22 +24,15 @@ export function RedeemInviteModal({
   autoAccept = false,
   onClose,
 }: RedeemInviteModalProps) {
-  const { session } = useIdentity();
-  const { startAnonymous, redeemInvitation, busy, message, setMessage } = useSessionActions();
+  const { message } = useSessionActions();
+  const { state, redeem } = useInviteRedemption();
   const [name, setName] = useState(initialName);
   const [code, setCode] = useState(() => extractInviteCode(initialCode));
   const submitted = useRef(false);
   const submitRef = useRef<() => Promise<void>>(async () => {});
 
   async function submit() {
-    const inviteCode = extractInviteCode(code);
-    const memberName = name.trim() || 'Participante';
-    if (!inviteCode) {
-      setMessage('Informe o código do convite.');
-      return;
-    }
-    if (!session && !(await startAnonymous(memberName))) return;
-    const redeemed = await redeemInvitation(inviteCode, memberName);
+    const redeemed = await redeem(code, name);
     if (redeemed) onClose();
   }
 
@@ -67,7 +61,7 @@ export function RedeemInviteModal({
       <TextField label="Código do convite" testID="redeem-invite-code" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} />
       {message ? <Notice>{message}</Notice> : null}
       <Button label="Usar convite" testID="redeem-invite-submit" onPress={() => { void submit(); }} />
-      {busy ? <Text className="text-textSecondary text-[14px] leading-5">Processando…</Text> : null}
+      {state === 'redeeming' ? <Text className="text-textSecondary text-[14px] leading-5">Processando…</Text> : null}
       <Button label="Fechar" variant="secondary" onPress={onClose} />
     </BottomSheet>
   );

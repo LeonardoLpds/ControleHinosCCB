@@ -153,7 +153,8 @@ type SessionActionsContextValue = {
   linkGoogle: () => Promise<boolean>;
   createCongregation: (name: string, city: string | null, memberName: string, memberEmail: string) => Promise<boolean>;
   joinCongregation: (congregationId: string, memberName: string) => Promise<boolean>;
-  redeemInvitation: (code: string, memberName: string) => Promise<boolean>;
+  /** Reloads the session after an auth or membership change. */
+  reloadSession: () => Promise<void>;
   leaveCongregation: () => Promise<boolean>;
   requestAccess: (targetRole: 'write' | 'admin') => Promise<boolean>;
   issueInvitation: (inviteRole: Role) => Promise<string | null>;
@@ -622,13 +623,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
   }, [run]);
 
-  const redeemInvitation = useCallback((code: string, memberName: string) => {
-    return run(
-      () => db.rpc('redeem_invitation', { invite_code: code.trim(), member_name: memberName || 'Participante' }),
-      'Convite aceito.',
-    );
-  }, [run]);
-
   const leaveCongregation = useCallback(async () => {
     const result = await execute(
       async () => toResult(await db.rpc('leave_congregation')),
@@ -738,7 +732,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     linkGoogle,
     createCongregation,
     joinCongregation,
-    redeemInvitation,
+    reloadSession,
     leaveCongregation,
     requestAccess,
     issueInvitation,
@@ -747,7 +741,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }), [
     message, busy, load, run, startAnonymous, sendEmailLink, signInWithPassword, signInWithGoogle,
     linkAccount, linkGoogle, createCongregation,
-    joinCongregation, redeemInvitation, leaveCongregation, requestAccess, issueInvitation,
+    joinCongregation, reloadSession, leaveCongregation, requestAccess, issueInvitation,
     appendSong, saveCorrection,
   ]);
 
