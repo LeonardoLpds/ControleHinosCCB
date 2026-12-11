@@ -4,6 +4,7 @@ import { formatRehearsalBadge } from '@/lib/rehearsal';
 import type { RehearsalItem } from '@/lib/rehearsal';
 import { MarkForRehearsalSheet } from './mark-for-rehearsal';
 import { Notice, Option, Page, TextField, useFocusOutline } from '@/components/kit';
+import { routeHeadingProps } from '@/features/navigation/route-heading';
 import { useRehearsal } from './use-rehearsal';
 
 function TextAction({ label, onPress, testID, accessibilityLabel, className }: {
@@ -81,7 +82,7 @@ export function RehearsalScreen() {
     {notice ? <Notice>{notice}</Notice> : null}
 
     <View className="gap-1">
-      <Text accessibilityRole="header" className="text-[30px] font-medium tracking-[-1px] text-text">Ensaio mensal</Text>
+      <Text {...routeHeadingProps} accessibilityRole="header" className="text-[30px] font-medium tracking-[-1px] text-text">Ensaio mensal</Text>
       <Text className="text-[12px] text-textSecondary">Pendências da Comum Congregação.</Text>
     </View>
 

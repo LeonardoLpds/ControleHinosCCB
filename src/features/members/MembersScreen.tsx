@@ -8,6 +8,7 @@ import type { MemberListItem } from '@/domain/membership';
 import { roleLabels } from '@/domain/permissions';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button, Notice, Option, Page, useFocusOutline } from '@/components/kit';
+import { routeHeadingProps } from '@/features/navigation/route-heading';
 import { useMembers } from './use-members';
 
 const memberRoleOptions = [
@@ -79,7 +80,7 @@ export function MembersScreen() {
 
   return <Page>
     <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <Text accessibilityRole="header" className="text-[20px] font-medium tracking-[-0.5px] text-text">Membros</Text>
+      <Text {...routeHeadingProps} accessibilityRole="header" className="text-[20px] font-medium tracking-[-0.5px] text-text">Membros</Text>
       <Text className="text-[8px] uppercase tracking-[1.2px] text-textSecondary">{members.length} MEMBROS</Text>
     </View>
 

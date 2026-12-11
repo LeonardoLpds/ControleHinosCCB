@@ -8,6 +8,7 @@ import { SelectMenu } from '@/components/launch/select-menu';
 import { SongKindTabs } from '@/components/launch/song-kind-tabs';
 import { MarkForRehearsalSheet } from '@/features/rehearsal/mark-for-rehearsal';
 import { Button, IconButton, Notice, Option, Page, useFocusOutline } from '@/components/kit';
+import { routeHeadingProps } from '@/features/navigation/route-heading';
 import { serviceTypeFilters, serviceTypeShortLabels, shortDate } from './labels';
 import { useHistory } from './use-history';
 
@@ -78,7 +79,7 @@ export function HistoryScreen() {
     {busy ? <ActivityIndicator colorClassName="text-accent" /> : null}
 
     <View className="gap-1">
-      <Text accessibilityRole="header" className="text-[20px] font-medium tracking-[-0.5px] text-text">Histórico</Text>
+      <Text {...routeHeadingProps} accessibilityRole="header" className="text-[20px] font-medium tracking-[-0.5px] text-text">Histórico</Text>
       <Text className="text-[11px] text-textSecondary">{executionLabel} em {serviceCountLabel}.</Text>
     </View>
 

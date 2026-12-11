@@ -5,9 +5,11 @@ import { Page } from '@/components/kit';
 import { SessionLoadError } from '@/components/session-load-error';
 import { Text } from '@/components/ui/typography';
 import { useIdentity } from '@/context/session-context';
+import { useRouteFocus } from '@/features/navigation/use-route-focus';
 
 export default function AppLayout() {
   const { ready, session, membership, loadError } = useIdentity();
+  useRouteFocus();
 
   if (!ready) {
     if (loadError) {

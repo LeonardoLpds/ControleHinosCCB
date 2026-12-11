@@ -290,6 +290,13 @@ test('History filters by date and type, edits, removes executions and services, 
   await expect(page.getByTestId('song-input')).toHaveValue('');
 
   await openDrawerItem(page, 'drawer-history');
+  // Navigating from the drawer moves focus to the new route heading on web.
+  await expect.poll(() => page.evaluate(() => {
+    const active = document.activeElement;
+    return active instanceof HTMLElement && active.hasAttribute('data-route-heading')
+      ? active.textContent
+      : null;
+  })).toContain('Histórico');
   await pickDate(page, 'history-date', '2026-12-04');
   await expect(page.getByText('04/12', { exact: true })).toBeVisible();
   await expect(page.getByText('11/12', { exact: true })).toHaveCount(0);
