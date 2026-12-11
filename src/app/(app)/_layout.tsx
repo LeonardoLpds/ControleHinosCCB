@@ -1,13 +1,22 @@
 import { Redirect } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppDrawer } from '@/components/app-drawer';
+import { Page } from '@/components/kit';
+import { SessionLoadError } from '@/components/session-load-error';
 import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 
 export default function AppLayout() {
-  const { ready, session, membership } = useSession();
+  const { ready, session, membership, loadError } = useSession();
 
   if (!ready) {
+    if (loadError) {
+      return (
+        <Page width="home" center edges={['top', 'bottom']}>
+          <SessionLoadError />
+        </Page>
+      );
+    }
     return <View style={styles.loading} className="bg-bg"><ActivityIndicator colorClassName="text-accent" /><Text className="text-textSecondary text-[15px]">Carregando…</Text></View>;
   }
 

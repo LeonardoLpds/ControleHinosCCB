@@ -10,6 +10,7 @@ import { extractInviteCode } from '@/lib/invites';
 import { db } from '@/data/client';
 import { Button, ListRow, Notice, Page, TextField } from '@/components/kit';
 import { HomeTitle } from '@/components/home-title';
+import { SessionLoadError } from '@/components/session-load-error';
 import { RedeemInviteModal } from '@/components/redeem-invite-modal';
 import { SignInModal } from '@/components/account-modals';
 
@@ -29,6 +30,7 @@ export default function InicialScreen() {
     role,
     message,
     busy,
+    loadError,
     setMessage,
     startAnonymous,
     joinCongregation,
@@ -93,7 +95,10 @@ export default function InicialScreen() {
   }
 
   if (!ready) {
-    return <Page width="home" center edges={['top', 'bottom']}><HomeTitle /><ActivityIndicator colorClassName="text-accent" /></Page>;
+    return <Page width="home" center edges={['top', 'bottom']}>
+      <HomeTitle />
+      {loadError ? <SessionLoadError /> : <ActivityIndicator colorClassName="text-accent" />}
+    </Page>;
   }
 
   if (session && membership) return <Redirect href={initialRoute(role) as Href} />;
