@@ -14,7 +14,7 @@ import {
   splitRehearsalItems,
 } from '@/lib/rehearsal';
 import type { RehearsalItem } from '@/lib/rehearsal';
-import { db } from '@/data/client';
+import { subscribeToCongregation } from '@/data/realtime';
 import { capabilities } from '@/domain/permissions';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button, Notice, Option, Page, TextField, useFocusOutline } from '@/components/kit';
@@ -95,14 +95,11 @@ export default function RehearsalScreen() {
 
   useEffect(() => {
     if (!congregationId) return;
-    const channel = db.channel(`rehearsal:${congregationId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'rehearsal_items', filter: `congregation_id=eq.${congregationId}` },
-        () => { void load(); },
-      )
-      .subscribe();
-    return () => { void db.removeChannel(channel); };
+    // Shares the congregation channel owned by src/data/realtime: never a
+    // second Realtime connection for the same congregation.
+    return subscribeToCongregation(congregationId, {
+      rehearsal: () => load(),
+    });
   }, [congregationId, load]);
 
   const { pending, done } = useMemo(() => splitRehearsalItems(items), [items]);
