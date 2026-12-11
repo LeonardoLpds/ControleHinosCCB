@@ -8,11 +8,18 @@ import type { Position, ServiceType, SongKind } from '@/domain/song';
 import { validateSongRange } from '@/domain/song';
 import { formatPerformanceCode, groupHistory } from '@/lib/history';
 import { capabilities } from '@/domain/permissions';
-import { markForRehearsal } from '@/data/rehearsal';
+import { useMarkForRehearsal } from '@/features/rehearsal/mark-for-rehearsal';
 import { removePerformance, removeService } from '@/data/services';
 import { formatHistoryCounts } from './labels';
 
 export type HistoryTarget = Pick<PerformanceRow, 'id' | 'kind' | 'number' | 'position'>;
+
+type HistoryRehearsalTarget = {
+  kind: HistoryTarget['kind'];
+  number: number;
+  performanceId: string;
+  position: HistoryTarget['position'];
+};
 
 /**
  * Owns everything the history screen does: the date/type filters, the
@@ -33,9 +40,10 @@ export function useHistory() {
   const [editPositionOpen, setEditPositionOpen] = useState(false);
   const [editError, setEditError] = useState('');
 
-  const [rehearsalTarget, setRehearsalTarget] = useState<HistoryTarget | null>(null);
-  const [rehearsalReason, setRehearsalReason] = useState('');
-  const [rehearsalError, setRehearsalError] = useState('');
+  const rehearsal = useMarkForRehearsal<HistoryRehearsalTarget>({
+    run,
+    successMessage: (target) => `${formatPerformanceCode(target)} marcado para ensaio.`,
+  });
 
   const [serviceToRemove, setServiceToRemove] = useState<string | null>(null);
 
@@ -153,35 +161,11 @@ export function useHistory() {
   }
 
   function openRehearsal(item: HistoryTarget) {
-    setRehearsalTarget(item);
-    setRehearsalReason('');
-    setRehearsalError('');
-  }
-
-  function closeRehearsal() {
-    setRehearsalTarget(null);
-    setRehearsalError('');
-  }
-
-  function changeRehearsalReason(text: string) {
-    setRehearsalReason(text);
-    setRehearsalError('');
-  }
-
-  function saveRehearsal() {
-    if (!rehearsalTarget) return;
-    const reason = rehearsalReason.trim();
-    if (!reason) {
-      setRehearsalError('Informe o motivo do ensaio.');
-      return;
-    }
-    const target = rehearsalTarget;
-    void run(async () => {
-      const result = await markForRehearsal(target.kind, target.number, reason, target.id);
-      if (!result.ok) throw new Error(result.error.message);
-      return result.value;
-    }, `${formatPerformanceCode(target)} marcado para ensaio.`).then((saved) => {
-      if (saved) closeRehearsal();
+    rehearsal.open({
+      kind: item.kind,
+      number: item.number,
+      performanceId: item.id,
+      position: item.position,
     });
   }
 
@@ -221,13 +205,8 @@ export function useHistory() {
     toggleEditPosition,
     selectEditPosition,
     saveEdit,
-    rehearsalTarget,
-    rehearsalReason,
-    rehearsalError,
+    rehearsal,
     openRehearsal,
-    closeRehearsal,
-    changeRehearsalReason,
-    saveRehearsal,
     serviceToRemove,
     requestServiceRemoval,
     closeServiceRemoval,

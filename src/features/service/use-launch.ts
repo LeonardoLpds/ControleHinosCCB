@@ -10,8 +10,7 @@ import { todayIso } from '@/domain/date';
 import { createPerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
 import { formatRehearsalBadge, getServicePerformances } from '@/lib/rehearsal';
-import type { RehearsalPerformance } from '@/lib/rehearsal';
-import { markForRehearsal } from '@/data/rehearsal';
+import { useMarkForRehearsal } from '@/features/rehearsal/mark-for-rehearsal';
 import { appendDigit, removeDigit } from '@/components/launch/number';
 import { createSubmissionKey } from './submission-key';
 
@@ -35,11 +34,8 @@ export function useLaunch() {
   const [draft, setDraft] = useState<PerformanceSubmission | null>(null);
   const [openMenu, setOpenMenu] = useState<OpenMenu | null>(null);
   const [thisServiceSheetOpen, setThisServiceSheetOpen] = useState(false);
-  const [rehearsalTarget, setRehearsalTarget] = useState<RehearsalPerformance | null>(null);
-  const [rehearsalReason, setRehearsalReason] = useState('');
-  const [rehearsalError, setRehearsalError] = useState('');
-  const [savingRehearsal, setSavingRehearsal] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
+  const rehearsal = useMarkForRehearsal({ onSuccess: () => focusInput() });
   const inputRef = useRef<TextInputInstance>(null);
 
   const focused = useIsFocused();
@@ -189,43 +185,11 @@ export function useLaunch() {
 
   function openRehearsalSheet() {
     if (!lastPerformance) return;
-    setRehearsalTarget(lastPerformance);
-    setRehearsalReason('');
-    setRehearsalError('');
-  }
-
-  function closeRehearsalSheet() {
-    setRehearsalTarget(null);
-    setRehearsalReason('');
-    setRehearsalError('');
-  }
-
-  function changeRehearsalReason(text: string) {
-    setRehearsalReason(text);
-    setRehearsalError('');
-  }
-
-  function saveRehearsal() {
-    if (!rehearsalTarget) return;
-    const reason = rehearsalReason.trim();
-    if (!reason) {
-      setRehearsalError('Informe o motivo do ensaio.');
-      return;
-    }
-    const target = rehearsalTarget;
-    setSavingRehearsal(true);
-    setRehearsalError('');
-    void markForRehearsal(target.kind, target.number, reason, target.id)
-      .then((result) => {
-        if (!result.ok) {
-          setRehearsalError(result.error.message);
-          return;
-        }
-        setRehearsalTarget(null);
-        setRehearsalReason('');
-        focusInput();
-      })
-      .finally(() => setSavingRehearsal(false));
+    rehearsal.open({
+      kind: lastPerformance.kind,
+      number: lastPerformance.number,
+      performanceId: lastPerformance.id,
+    });
   }
 
   return {
@@ -242,10 +206,7 @@ export function useLaunch() {
     draft,
     openMenu,
     thisServiceSheetOpen,
-    rehearsalTarget,
-    rehearsalReason,
-    rehearsalError,
-    savingRehearsal,
+    rehearsal,
     servicePerformances,
     lastPerformance,
     lastCode,
@@ -263,8 +224,5 @@ export function useLaunch() {
     retry,
     handleKey,
     openRehearsalSheet,
-    closeRehearsalSheet,
-    changeRehearsalReason,
-    saveRehearsal,
   };
 }

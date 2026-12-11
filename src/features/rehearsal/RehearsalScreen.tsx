@@ -2,8 +2,8 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/typography';
 import { formatRehearsalBadge } from '@/lib/rehearsal';
 import type { RehearsalItem } from '@/lib/rehearsal';
-import { BottomSheet } from '@/components/bottom-sheet';
-import { Button, Notice, Option, Page, TextField, useFocusOutline } from '@/components/kit';
+import { MarkForRehearsalSheet } from './mark-for-rehearsal';
+import { Notice, Option, Page, TextField, useFocusOutline } from '@/components/kit';
 import { useRehearsal } from './use-rehearsal';
 
 function TextAction({ label, onPress, testID, accessibilityLabel, className }: {
@@ -49,18 +49,14 @@ export function RehearsalScreen() {
     notice,
     pending,
     done,
-    addOpen,
     addKind,
     addNumber,
-    addReason,
-    addError,
     openAddSheet,
-    closeAddSheet,
     selectAddKind,
     changeAddNumber,
-    changeAddReason,
     saveManual,
     toggleItem,
+    mark,
   } = useRehearsal();
 
   const renderItem = (item: RehearsalItem) => {
@@ -107,7 +103,17 @@ export function RehearsalScreen() {
       </View>
     </>}
 
-    <BottomSheet visible={addOpen} onClose={closeAddSheet} title="Adicionar para ensaio" testID="rehearsal-add-sheet">
+    <MarkForRehearsalSheet
+      flow={mark}
+      title="Adicionar para ensaio"
+      testID="rehearsal-add-sheet"
+      reasonTestID="rehearsal-add-reason"
+      errorTestID="rehearsal-add-error"
+      saveTestID="rehearsal-add-save"
+      errorVariant="notice"
+      saveLabel={busy ? 'Salvando…' : 'Salvar'}
+      onSubmit={saveManual}
+    >
       <View className="flex-row flex-wrap gap-5">
         {([['hymn', 'Hino'], ['chorus', 'Coro']] as const).map(([value, label]) => (
           <Option
@@ -128,16 +134,6 @@ export function RehearsalScreen() {
         inputMode="numeric"
         maxLength={addKind === 'hymn' ? 3 : 1}
       />
-      <TextField
-        label="Motivo"
-        testID="rehearsal-add-reason"
-        value={addReason}
-        onChangeText={changeAddReason}
-        placeholder="Ex.: andamento lento na 2ª estrofe"
-        multiline
-      />
-      {addError ? <Notice variant="danger" testID="rehearsal-add-error">{addError}</Notice> : null}
-      <Button label={busy ? 'Salvando…' : 'Salvar'} testID="rehearsal-add-save" onPress={saveManual} />
-    </BottomSheet>
+    </MarkForRehearsalSheet>
   </Page>;
 }
