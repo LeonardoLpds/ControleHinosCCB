@@ -554,6 +554,33 @@ end $$;
 ALTER FUNCTION "public"."set_member_role"("target_user" "uuid", "new_role" "public"."access_role") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."switch_congregation"("target_congregation" "uuid", "member_name" "text" DEFAULT 'Participante'::"text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare m public.memberships;
+begin
+  if auth.uid() is null then raise exception 'authentication_required'; end if;
+  select * into m from public.memberships where user_id = auth.uid() for update;
+  -- No membership yet: the same behavior as join_congregation.
+  if not found then
+    insert into public.memberships(user_id, congregation_id, role, display_name)
+    values (auth.uid(), target_congregation, 'read', coalesce(nullif(trim(member_name), ''), 'Participante'));
+    return;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(m.congregation_id::text, 2));
+  if target_congregation = m.congregation_id then return; end if;
+  if m.role = 'admin' then perform public.assert_another_admin(m.congregation_id, auth.uid()); end if;
+  delete from public.memberships where user_id = auth.uid() and congregation_id = m.congregation_id;
+  -- A missing congregation fails the foreign key here and rolls back the delete.
+  insert into public.memberships(user_id, congregation_id, role, display_name)
+  values (auth.uid(), target_congregation, 'read', coalesce(nullif(trim(member_name), ''), 'Participante'));
+end $$;
+
+
+ALTER FUNCTION "public"."switch_congregation"("target_congregation" "uuid", "member_name" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."update_performance"("target_id" "uuid", "song_kind" "public"."song_kind", "song_number" integer, "liturgical_position" "public"."liturgical_position") RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -1057,6 +1084,12 @@ GRANT ALL ON FUNCTION "public"."search_congregations"("query_text" "text") TO "a
 REVOKE ALL ON FUNCTION "public"."set_member_role"("target_user" "uuid", "new_role" "public"."access_role") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."set_member_role"("target_user" "uuid", "new_role" "public"."access_role") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."set_member_role"("target_user" "uuid", "new_role" "public"."access_role") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."switch_congregation"("target_congregation" "uuid", "member_name" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."switch_congregation"("target_congregation" "uuid", "member_name" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."switch_congregation"("target_congregation" "uuid", "member_name" "text") TO "authenticated";
 
 
 

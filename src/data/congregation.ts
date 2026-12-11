@@ -15,3 +15,14 @@ export function searchCongregations(query: string): Promise<Result<CongregationS
 export function findCongregationByName(name: string): Promise<Result<string | null>> {
   return runQuery<string | null>(() => db.rpc('find_exact_congregation', { query_text: name }));
 }
+
+/**
+ * Atomic switch: leaves the current congregation and joins the target in one
+ * transaction. Access to the current congregation is lost on success.
+ */
+export function switchCongregation(targetCongregation: string, memberName = 'Participante'): Promise<Result<void>> {
+  return runQuery<void>(() => db.rpc('switch_congregation', {
+    target_congregation: targetCongregation,
+    member_name: memberName,
+  }));
+}
