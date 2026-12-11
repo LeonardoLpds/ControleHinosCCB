@@ -86,7 +86,7 @@ Paleta de duas cores com meios-tons de texto: preto tinta sobre papel branco.
 - **Tinta fantasma** (#D6D6D6): o 000 vazio do display.
 - **Régua** (#E4E4E4): borda do dropdown e linhas de estrutura. Usar com parcimônia.
 - **Papel suave** (#F4F4F0): hover e pressed de itens claros.
-- **Inverso** (#0B0B0B fundo / #F2F2F0 tinta): tema escuro, previsto como opção futura.
+- **Inverso** (#0B0B0B fundo / #F2F2F0 tinta): tema escuro, implementado e alternável pelo menu.
 
 ### Named Rules
 **A Regra da Tinta Única.** Uma cor de tinta e uma de papel por superfície. Nenhum segundo matiz entra na tela de lançamento, nem em estado de erro: erro se resolve com peso e posição, não com vermelho novo.
@@ -170,5 +170,5 @@ Não usados na tela principal. HINO/CORO é texto puro com barra, não chip.
 - **Don't** colocar card dentro de card.
 - **Don't** introduzir cor nesta superfície.
 - **Don't** abrir o teclado do aparelho na tela de lançamento.
-- **Don't** mostrar mais de um número em NESTE CULTO: só o último lançado.
+- **Don't** duplicar o número no rodapé: ele mostra só o último lançado; o sheet NESTE CULTO lista todas as Execuções do culto.
 - **Don't** empilhar informação no topo: cabeçalho e dois selects, nada mais.

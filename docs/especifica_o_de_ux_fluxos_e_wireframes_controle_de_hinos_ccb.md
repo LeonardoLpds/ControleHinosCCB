@@ -14,8 +14,8 @@
    * Usuários com papel **`escrita`** ou **`admin`** iniciam diretamente na **Tela Principal (Lançamento Rápido)**.
    * Usuários com papel **`leitura`** iniciam diretamente na **Tela de Histórico** e **não possuem acesso** à Tela Principal de lançamento.
 3. **Autenticação Anônima em Duas Camadas (Zero Atrito):**
-   * **Anônimo sem E-mail:** Utilizado quando o usuário entra em uma comum já existente. Executa `signInAnonymously()` silenciosamente e salva apenas o `nome_exibicao` e a `comum_id`.
-   * **Anônimo com E-mail:** Utilizado quando o usuário cria uma nova comum (assumindo papel `admin`). Executa `signInAnonymously()` silenciosamente e persiste o `email` informado diretamente na tabela `perfis` (sem exigir senha, link mágico ou e-mail de confirmação).
+   * **Anônimo sem E-mail:** Utilizado quando o usuário entra em uma comum já existente. Executa `signInAnonymously()` silenciosamente e salva apenas o `display_name` e a `congregation_id`.
+   * **Anônimo com E-mail:** Utilizado quando o usuário cria uma nova comum (assumindo papel `admin`). Executa `signInAnonymously()` silenciosamente e persiste o `email` informado diretamente na tabela `memberships` (sem exigir senha, link mágico ou e-mail de confirmação).
    * **Upgrade de Conta (Opcional):** A qualquer momento, pelo menu lateral, ambos os perfis podem acessar a tela de *Finalizar / Vincular Conta* para atrelar Google, Apple ou definir e-mail/senha oficiais no Auth, preservando o `user_id` e todo o histórico.
 4. **Menu Hambúrguer Centralizado:** Todas as telas secundárias (Histórico, Ensaio Mensal, Analítica, Convites/Solicitações, Vincular Conta e Sair da Comum) ficam organizadas atrás de um menu lateral (`Drawer`), mantendo o cabeçalho das telas limpo.
 
@@ -144,7 +144,7 @@ Exibida exclusivamente quando a comum informada na tela anterior ainda não exis
   * **Zero Burocracia:** Não exige senha, não envia e-mail de confirmação e não bloqueia o acesso.
   * **Ação `Entrar`:**
     1. Executa `supabase.auth.signInAnonymously()` (caso ainda não haja UID anônimo).
-    2. Chama RPC atômica no banco que cria a congregação, cria o registro em `perfis` com `papel = 'admin'`, `nome_exibicao` e salva o `email` informado.
+    2. Chama RPC atômica no banco que cria a congregação, cria o registro em `memberships` com `papel = 'admin'`, `display_name` e salva o `email` informado.
     3. Redireciona direto para a **Tela 3 (Principal - Logado)**.
 
 ---

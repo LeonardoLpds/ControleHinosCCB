@@ -28,7 +28,7 @@ O alvo das migrations é o projeto Supabase `bxamwkrtywoktfmrvmel`, registrado n
 
 O workflow manual `.github/workflows/migrate-pilot.yml` é somente dry-run, para inspeção. Ele não aplica migrations; a aplicação pertence à pipeline automática. O environment `pilot` injeta somente `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` e `SUPABASE_PROJECT_REF` nos passos da CLI. Cada comando aponta explicitamente ao ref com `--remote`; não depende de um arquivo de link local. A CLI Supabase 3.5.0 é fixada nos workflows. As migrations remotas já foram aplicadas no projeto piloto pelo run `47566560576`.
 
-A única migration, `supabase/migrations/202612040001_pilot.sql`, é aditiva: cria extensão, tipos, tabelas, funções, triggers, policies e grants do zero, sem `DROP` nem alteração de dados existentes. Ela não é idempotente se executada duas vezes no mesmo banco, porque usa `create type` e `create table` sem `if not exists`; a segurança contra reaplicação vem do histórico de migrations da CLI (`supabase_migrations.schema_migrations`), que registra a versão e não repete uma migration já aplicada. Não há rollback automático; uma falha no meio de um `db push` deve ser investigada com o dry-run e o log antes de qualquer correção manual.
+As migrations ficam em `supabase/migrations/` e são aplicadas em ordem pela CLI do Supabase (`db push`). A segurança contra reaplicação vem do histórico de migrations da CLI (`supabase_migrations.schema_migrations`), que registra a versão e não repete uma migration já aplicada. Não há rollback automático; uma falha no meio de um `db push` deve ser investigada com o dry-run e o log antes de qualquer correção manual.
 
 ## Deploy web na Vercel pelo GitHub Actions
 
@@ -70,7 +70,7 @@ npm run verify:local-e2e
 | Retry idempotente mesmo se a resposta original se perde e a tela muda | App web real + Supabase local via Playwright; pgTAP também verifica que a mesma chave devolve a execução existente | A falha de resposta é simulada no browser depois do commit do servidor, não é uma rede móvel real |
 | Duas gravações concorrentes e ordem sem colisão | Duas sessões web reais chamam o RPC em paralelo contra Supabase local | Realtime concorrente entre redes/dispositivos no projeto hospedado continua manual |
 | Sessão anônima, adesão, pedido de escrita, histórico | Browser real e Supabase Auth local | E-mail confirmado, links de recuperação e primeiro Admin dependem do SMTP/Auth do ambiente dono |
-| Android/PWA, instalação e atualização | Build/export Android e web locais; bundle web verificado | Instalação PWA, cache/atualização e perda de conexão em aparelho real ainda precisam de teste manual no domínio público |
+| Android/PWA, instalação e atualização | Build/export Android e web locais; bundle web verificado | Perda de conexão em aparelho real fica fora do piloto |
 
 Os jobs de verificação do workflow `.github/workflows/verify.yml` rodam testes de domínio, tipos, lint, export web e `verify:local-e2e` em CI efêmera. Eles não recebem secrets e usam apenas o Supabase local. Os jobs de migration e deploy vêm depois deles, só em push no `main`, e usam o environment `pilot`. O script local inicia e encerra seu próprio Supabase; exige Docker funcional e Chromium do Playwright. Não configure credenciais reais para essa suíte.
 
@@ -79,9 +79,9 @@ Os jobs de verificação do workflow `.github/workflows/verify.yml` rodam testes
 - **#2:** configuração Android/estática web, manifesto e cache seguro de atualização; migrations e pipeline local. O projeto remoto piloto usa o ref `bxamwkrtywoktfmrvmel`; o domínio Vercel do piloto é público, com SSO desabilitado.
 - **#3:** sessão anônima, vínculo por e-mail, primeiro Admin confirmado, descoberta por nome/cidade, adesão de leitura e vínculo único protegido por chave primária/RLS.
 - **#4:** pedidos de escrita, aprovação/recusa, Convites de uso único com papel e prazo de 48 horas, gestão de membros e proteção do último Admin confirmado.
-- **#5:** tipos/data do Culto, validação de Hino/Corinho, execução ordenada por RPC serializado, idempotência e assinatura Realtime.
+- **#5:** tipos/data do Culto, validação de Hino/Coro, execução ordenada por RPC serializado, idempotência e assinatura Realtime.
 - **#6:** histórico por data/tipo, correção e remoção autorizadas. A remoção é definitiva desde a ADR 0005: a linha é apagada, sem colunas de remoção, restauração ou auditoria.
-- **#7:** cobertura automatizada de domínio e banco; build Android e export PWA gerados. O APK piloto foi instalado e usado em um aparelho Android. Instalação e atualização da PWA em domínio HTTPS, fluxo de rede lenta, clientes concorrentes e publicação em loja ainda precisam do ambiente/dispositivo do proprietário.
+- **#7:** cobertura automatizada de domínio e banco; build Android e export PWA gerados. O APK piloto foi instalado e usado em um aparelho Android. Fluxo de rede lenta, clientes concorrentes e publicação em loja ainda precisam do ambiente/dispositivo do proprietário.
 
 ## Android
 
@@ -109,12 +109,12 @@ O `--no-wait` encerra o job depois de enfileirar o build; acompanhe o progresso 
 
 ## PWA
 
-`npm run web:export` gera o site estático em `dist/`, compatível com hospedagem estática HTTPS. Publique a pasta inteira preservando `/manifest.json`, `/sw.js`, os ícones e as rotas de fallback para `index.html`; sirva HTML, JavaScript e service worker com revalidação (sem cache imutável de HTML ou `sw.js`). O workflow `Verify pilot` publica essa pasta em produção depois da verificação e da migration no `main`; consulte a seção de deploy web acima. Abra em Chrome Android, escolha **Instalar app** e valide atualização após uma nova versão. O service worker não armazena HTML, chamadas Supabase, autenticação ou dados; ele só permite fallback da manifestação e favicon e assume a versão nova imediatamente. Instalação e atualização de PWA no domínio Vercel do piloto ainda não foram verificadas.
+`npm run web:export` gera o site estático em `dist/`, compatível com hospedagem estática HTTPS. Publique a pasta inteira preservando `/manifest.json`, `/sw.js`, os ícones e as rotas de fallback para `index.html`; sirva HTML, JavaScript e service worker com revalidação (sem cache imutável de HTML ou `sw.js`). O workflow `Verify pilot` publica essa pasta em produção depois da verificação e da migration no `main`; consulte a seção de deploy web acima. Para revalidar, abra em Chrome Android, escolha **Instalar app** e confirme a atualização após uma nova versão. O service worker não armazena HTML, chamadas Supabase, autenticação ou dados; ele só permite fallback da manifestação e favicon e assume a versão nova imediatamente. A PWA já foi instalada e validada no domínio Vercel do piloto.
 
 ## Critérios ainda dependentes do proprietário
 
 - O projeto Supabase alvo é `bxamwkrtywoktfmrvmel`. As variáveis `SUPABASE_PROJECT_REF`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e os secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` e `VERCEL_TOKEN` estão configurados no environment `pilot`. O run `47566560576` aplicou a primeira migration remota e publicou o site em produção na Vercel. O `app.json` do `main` já tem o vínculo `owner`/`extra.eas.projectId`, e o secret `EXPO_TOKEN` está configurado no environment `pilot`.
-- O emulador Android local permitiu o smoke test, e o APK piloto foi instalado e usado no aparelho do proprietário; rede móvel/física com falha de conexão ainda não foi validada. Instalação e atualização da PWA no domínio Vercel público, eventos Realtime entre contas remotas e distribuição em loja precisam de validação manual do proprietário.
+- O emulador Android local permitiu o smoke test, e o APK piloto foi instalado e usado no aparelho do proprietário; rede móvel/física com falha de conexão ainda não foi validada. Eventos Realtime entre contas remotas e distribuição em loja precisam de validação manual do proprietário.
 - A pipeline aplica migrations e publica o site automaticamente em pushes no `main`, mas não faz build assinado nem deploy EAS. O workflow manual **Build Android pilot** só enfileira o build EAS do perfil `pilot`; ele não publica em loja e não roda sozinho. As variáveis públicas dos ambientes EAS `development`, `preview` e `production` já apontam para `bxamwkrtywoktfmrvmel`; o build nativo do perfil `pilot` foi instalado, mas falta validar um build de produção/loja.
 
 ### Checklist de validação após setup do proprietário
@@ -127,7 +127,7 @@ O `--no-wait` encerra o job depois de enfileirar o build; acompanhe o progresso 
 - [x] Confirmar no primeiro push no `main` que a pipeline roda `app` e `local-pilot-e2e`, depois o dry-run e a aplicação da migration, e só então o deploy na Vercel. Confirmado no run `47566560576`.
 - [ ] Confirmar que um pull request e um push com check falhando não recebem secrets nem publicam deploy.
 - [ ] Confirmar SMTP/confirmação de e-mail e redirecionamentos permitidos na configuração Auth do projeto piloto.
-- [ ] Após o primeiro deploy na Vercel, publicar a PWA em HTTPS; instalar em Chrome Android, atualizar a versão e repetir o fluxo com perda real de rede.
+- [x] PWA publicada em HTTPS e validada em Chrome Android (seção PWA).
 - [ ] Com duas contas/dispositivos, testar Realtime, gravações simultâneas, timeout após commit e retry com data/tipo/posição editados.
 - [x] Confirmar propriedade do identificador Android e gerar/instalar o APK assinado do perfil piloto pelo projeto EAS vinculado. Build `ed654ac9-38dc-4a4d-ab10-f0e58fd81a36` instalado e usado no aparelho do proprietário.
 - [x] Confirmar que o secret `EXPO_TOKEN` está presente no environment `pilot` e rodar uma vez o workflow **Build Android pilot** para confirmar que o build EAS é enfileirado. Confirmado no run `47567318703`.
