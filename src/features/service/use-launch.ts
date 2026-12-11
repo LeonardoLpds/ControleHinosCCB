@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 import type { TextInputInstance } from 'react-native';
 import { useIsFocused, useNavigation } from 'expo-router';
 import type { DrawerNavigationProp } from 'expo-router/drawer';
@@ -55,16 +54,6 @@ export function useLaunch() {
     return () => cancelAnimationFrame(frame);
   }, [focusRequest]);
 
-  // The dropdown closes on Escape on the web, like the reference design.
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !openMenu) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenMenu(null);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [openMenu]);
-
   const servicePerformances = getServicePerformances(services, performances, { serviceDate, serviceType });
   const lastPerformance = servicePerformances.length > 0
     ? servicePerformances[servicePerformances.length - 1]
@@ -88,10 +77,6 @@ export function useLaunch() {
 
   function toggleMenu(menu: OpenMenu) {
     setOpenMenu((current) => (current === menu ? null : menu));
-  }
-
-  function closeMenu() {
-    setOpenMenu(null);
   }
 
   function openThisServiceSheet() {
@@ -213,7 +198,6 @@ export function useLaunch() {
     invalidNumber,
     canSubmit,
     toggleMenu,
-    closeMenu,
     openThisServiceSheet,
     closeThisServiceSheet,
     selectServiceType,

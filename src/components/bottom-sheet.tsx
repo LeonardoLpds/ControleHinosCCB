@@ -1,7 +1,9 @@
 import { BottomSheet as ExpoBottomSheet } from '@expo/ui';
-import { useEffect, useInsertionEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { useCSSVariable } from 'uniwind';
+import { useDismissable } from '@/components/overlays/use-dismissable';
 import { Text } from '@/components/ui/typography';
 
 type BottomSheetProps = {
@@ -11,9 +13,6 @@ type BottomSheetProps = {
   testID?: string;
   children: ReactNode;
 };
-
-// Stack of visible sheets, so Escape only closes the top-most one on web.
-const visibleSheets: symbol[] = [];
 
 /**
  * Keyboard height on web, where the virtual keyboard shrinks the visual
@@ -52,55 +51,10 @@ export function BottomSheet({ visible, onClose, title, testID, children }: Botto
   const surface = useCSSVariable('--color-surface') as string | undefined;
   const { height } = useWindowDimensions();
   const keyboardInset = useWebKeyboardInset();
-  const onCloseRef = useRef(onClose);
+  const containerRef = useRef<ScrollViewInstance>(null);
 
-  // Runs before the dialog's layout effect opens it, so the trigger is still
-  // focused when captured. The cleanup restores it even when the parent
-  // unmounts the sheet on close, which skips @expo/ui's own restore.
-  useInsertionEffect(() => {
-    if (Platform.OS !== 'web' || !visible) return;
-    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    return () => {
-      if (!trigger?.isConnected) return;
-      let attempts = 0;
-      // The sheet makes the page inert while it is open, so focus is restored
-      // on the next frames, once the dialog (and its inert lock) is gone.
-      const restore = () => {
-        if (!trigger.isConnected) return;
-        trigger.focus({ preventScroll: true });
-        if (document.activeElement === trigger) return;
-        // Another sheet still owns focus; its own close restores it.
-        if (document.querySelector('dialog[open]')) return;
-        if (attempts++ < 60) requestAnimationFrame(restore);
-      };
-      requestAnimationFrame(restore);
-    };
-  }, [visible]);
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !visible) return;
-    const sheet = Symbol('bottom-sheet');
-    visibleSheets.push(sheet);
-    // Capture phase: react-native-web's TextInput stops keydown propagation,
-    // so a document bubble listener never sees Escape while an input has focus.
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (visibleSheets[visibleSheets.length - 1] !== sheet) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onCloseRef.current();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
-      const index = visibleSheets.indexOf(sheet);
-      if (index !== -1) visibleSheets.splice(index, 1);
-    };
-  }, [visible]);
+  // Escape, outside press and focus restore are owned by the overlays module.
+  useDismissable({ open: visible, onClose, containerRef });
 
   return (
     <ExpoBottomSheet
@@ -111,6 +65,7 @@ export function BottomSheet({ visible, onClose, title, testID, children }: Botto
       contentPadding={{ top: 8, bottom: 16 + keyboardInset, left: 20, right: 20 }}
     >
       <ScrollView
+        ref={containerRef}
         style={{ maxHeight: height * 0.8 }}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

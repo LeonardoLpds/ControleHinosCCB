@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { useState } from 'react';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useIdentity, useSessionActions, useSessionData } from '@/context/session-context';
@@ -56,19 +55,6 @@ export function useHistory() {
   const hasServices = services.length > 0;
   const executionCount = groups.reduce((total, group) => total + group.performances.length, 0);
   const { executionLabel, serviceCountLabel } = formatHistoryCounts(groups.length, executionCount);
-
-  // Closes the position dropdown on Escape before the sheet's own handler
-  // (window capture runs first and marks the event as handled).
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !editPositionOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setEditPositionOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [editPositionOpen]);
 
   function changeDateFilter(value: string) {
     setDateFilter(value);
