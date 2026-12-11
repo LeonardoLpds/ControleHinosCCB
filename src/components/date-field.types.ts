@@ -18,7 +18,8 @@ export function dateFieldDisplay(value: string, label?: string): string {
   return value ? formatDateBR(value) : label ?? 'dd/MM/yyyy';
 }
 
-/** Accessible name: the explicit label wins, then the chosen date, then the action. */
+/** Accessible name: keeps the visible trigger text (date or placeholder) inside it. */
 export function dateFieldAccessibleName(value: string, label?: string): string {
-  return label ?? (value ? `Data: ${formatDateBR(value)}` : 'Selecionar data');
+  if (value) return label ? `${label}: ${formatDateBR(value)}` : `Data: ${formatDateBR(value)}`;
+  return label ?? 'Selecionar data';
 }

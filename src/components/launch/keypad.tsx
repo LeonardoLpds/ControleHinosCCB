@@ -18,7 +18,7 @@ const rows = [
 ] as const;
 
 const glyphs: Record<string, string> = { del: '⌫', ok: 'OK' };
-const labels: Record<string, string> = { del: 'Apagar', ok: 'Confirmar' };
+const labels: Record<string, string> = { del: 'Apagar', ok: 'OK, confirmar' };
 
 function keyTestID(key: string) {
   if (key === 'ok') return 'submit-performance';

@@ -313,14 +313,14 @@ function AppDrawerContent({
         <Pressable
           testID="drawer-theme-toggle"
           accessibilityRole="button"
-          accessibilityLabel={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+          accessibilityLabel={`Tema: ${theme === 'dark' ? 'Escuro' : 'Claro'}`}
           onPress={toggleTheme}
           onFocus={focus.onFocus}
           onBlur={focus.onBlur}
           style={focus.outline}
           className="h-11 flex-row items-center justify-between active:bg-surfaceMuted"
         >
-          <Text className="text-textSecondary text-[8px] font-semibold uppercase tracking-[1.5px]">Tema</Text>
+          <Text className="text-textSecondary text-[8px] font-semibold uppercase tracking-[1.5px]">{'Tema '}</Text>
           <View className="flex-row items-center gap-1.5">
             <Text className="text-text text-[8px] font-semibold uppercase tracking-[1.5px]">
               {theme === 'dark' ? 'Escuro' : 'Claro'}
