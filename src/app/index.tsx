@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Text } from '@/components/ui/typography';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -7,6 +7,7 @@ import * as Linking from 'expo-linking';
 import { useIdentity, useSessionActions } from '@/context/session-context';
 import { initialRoute } from '@/domain/permissions';
 import { extractInviteCode } from '@/lib/invites';
+import { claimInvite, getProcessedInvite, subscribeInviteMemory } from '@/data/invites';
 import { findCongregationByName, searchCongregations } from '@/data/congregation';
 import type { CongregationSuggestion } from '@/data/congregation';
 import { Button, ListRow, Notice, Page, TextField } from '@/components/kit';
@@ -31,14 +32,19 @@ export default function InicialScreen() {
   const [selected, setSelected] = useState<CongregationSuggestion | null>(null);
   const [suggestionsByQuery, setSuggestionsByQuery] = useState<{ query: string; items: CongregationSuggestion[] }>({ query: '', items: [] });
   const [panel, setPanel] = useState<Panel>(null);
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteAutoAccept, setInviteAutoAccept] = useState(false);
+  const [manualInviteOpen, setManualInviteOpen] = useState(false);
+  const [dismissedInvite, setDismissedInvite] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const searchSequence = useRef(0);
-  const openedInvite = useRef('');
+  const processedInvite = useSyncExternalStore(subscribeInviteMemory, getProcessedInvite, getProcessedInvite);
 
   const inviteParam = Array.isArray(params.invite) ? params.invite[0] : params.invite;
   const inviteFromUrl = extractInviteCode(inviteParam ?? '') || extractInviteCode(url ?? '');
+  const deepLinkInviteOpen = Boolean(inviteFromUrl)
+    && processedInvite === inviteFromUrl
+    && dismissedInvite !== inviteFromUrl;
+  const inviteOpen = manualInviteOpen || deepLinkInviteOpen;
+  const inviteAutoAccept = deepLinkInviteOpen && !manualInviteOpen;
 
   const currentQuery = congregationQuery.trim();
   const suggestions = currentQuery.length >= 2
@@ -67,10 +73,7 @@ export default function InicialScreen() {
   }, [congregationQuery, configured, setMessage]);
 
   useEffect(() => {
-    if (!inviteFromUrl || openedInvite.current === inviteFromUrl) return;
-    openedInvite.current = inviteFromUrl;
-    setInviteAutoAccept(true);
-    setInviteOpen(true);
+    if (inviteFromUrl) claimInvite(inviteFromUrl);
   }, [inviteFromUrl]);
 
   if (!configured) {
@@ -182,7 +185,7 @@ export default function InicialScreen() {
           label="Entrar com convite"
           variant="text"
           testID="initial-invite"
-          onPress={() => { setInviteAutoAccept(false); setInviteOpen(true); }}
+          onPress={() => setManualInviteOpen(true)}
         />
       </View>
     </View>
@@ -192,7 +195,10 @@ export default function InicialScreen() {
       autoAccept={inviteAutoAccept}
       initialCode={inviteFromUrl}
       initialName={name}
-      onClose={() => setInviteOpen(false)}
+      onClose={() => {
+        setManualInviteOpen(false);
+        setDismissedInvite(inviteFromUrl);
+      }}
     /> : null}
   </Page>;
 }
