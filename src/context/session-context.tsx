@@ -7,6 +7,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { parseSong } from '@/domain/song';
 import type { Position } from '@/domain/song';
+import { planSubmission } from '@/domain/submission';
 import { invokePerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
 import type { Role } from '@/domain/permissions';
@@ -470,34 +471,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     if (!supabase) return false;
 
-    // One execution per liturgical position in a service: relaunching the
-    // same position corrects the existing row instead of appending another.
-    const serviceIds = new Set(
-      services
-        .filter((service) =>
-          service.service_date === submission.serviceDate
-          && service.service_type === submission.serviceType)
-        .map((service) => service.id),
-    );
-    const matching = performances.filter((performance) => serviceIds.has(performance.service_id)
-      && performance.position === submission.position);
-    // The most recent execution is the one the replacement keeps; any earlier
-    // duplicates left by the old append-only behavior are removed below.
-    const existing = matching.pop();
+    // One execution per liturgical position in a service: the pure planner
+    // decides whether to append or to correct the existing row and drop the
+    // duplicates left by the old append-only behavior.
+    const plan = planSubmission(services, performances, submission);
 
     setBusy(true);
     setMessage('');
     try {
-      if (existing) {
+      if (plan.kind === 'replace') {
         const { error } = await supabase.rpc('update_performance', {
-          target_id: existing.id,
+          target_id: plan.targetId,
           song_kind: song.kind,
           song_number: song.number,
           liturgical_position: submission.position,
         });
         if (error) throw error;
-        for (const duplicate of matching) {
-          const { error: removeError } = await supabase.rpc('remove_performance', { target_id: duplicate.id });
+        for (const duplicateId of plan.removeIds) {
+          const { error: removeError } = await supabase.rpc('remove_performance', { target_id: duplicateId });
           if (removeError) throw removeError;
         }
       } else {
@@ -510,7 +501,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return false;
     }
     setBusy(false);
-    setMessage(existing ? 'Execução corrigida.' : 'Execução registrada.');
+    setMessage(plan.kind === 'replace' ? 'Execução corrigida.' : 'Execução registrada.');
     await load();
     return true;
   }, [load, performances, services]);
