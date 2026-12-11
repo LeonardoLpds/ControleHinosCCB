@@ -1,8 +1,6 @@
 import { formatSongCode, positionLabels, positionShortLabels, serviceLabels } from '../domain/song';
 import type { ServiceType } from '../domain/song';
 import { formatDateBR } from '../domain/date';
-import { canWrite, isAdmin } from '../domain/permissions';
-import type { Role } from '../domain/permissions';
 import type { PerformanceRow, ServiceRow, ServiceWithPerformances } from '../domain/service';
 
 /** Shape of a service row needed by the Histórico screen. */
@@ -110,24 +108,4 @@ export function formatPerformancePosition(
   performance: Pick<HistoryPerformance, 'position'>,
 ): string {
   return `Posição ${positionShortLabels[performance.position]}`;
-}
-
-function hasWriteAccess(role: Role | null | undefined): boolean {
-  return canWrite(role);
-}
-
-export function canEditPerformance(role: Role | null | undefined): boolean {
-  return hasWriteAccess(role);
-}
-
-export function canRemovePerformance(role: Role | null | undefined): boolean {
-  return hasWriteAccess(role);
-}
-
-export function canMarkForRehearsal(role: Role | null | undefined): boolean {
-  return hasWriteAccess(role);
-}
-
-export function canManageService(role: Role | null | undefined): boolean {
-  return isAdmin(role);
 }

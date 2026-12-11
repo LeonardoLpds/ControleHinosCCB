@@ -24,15 +24,25 @@ export function roleLabel(role: Role): string {
   return roleLabels[role];
 }
 
-/** Members who can register, edit and mark performances. */
-export function canWrite(role: Role | null | undefined): boolean {
-  return role === 'write' || role === 'admin';
-}
+type RolePredicate = (role: Role | null | undefined) => boolean;
 
-/** Members who manage invitations, members and the congregation itself. */
-export function isAdmin(role: Role | null | undefined): boolean {
-  return role === 'admin';
-}
+/** The role rules every capability derives from. */
+const roleRules = {
+  write: (role: Role | null | undefined): boolean => role === 'write' || role === 'admin',
+  admin: (role: Role | null | undefined): boolean => role === 'admin',
+} satisfies Record<string, RolePredicate>;
+
+/**
+ * Single source for the permissions the UI gates: one name per capability,
+ * each pointing at the role rule that allows it (ADR 0005).
+ */
+export const capabilities = {
+  canWrite: roleRules.write,
+  canRemovePerformance: roleRules.write,
+  canMarkForRehearsal: roleRules.write,
+  canRemoveService: roleRules.admin,
+  canManageMembers: roleRules.admin,
+} satisfies Record<string, RolePredicate>;
 
 export function appRoute(name: AppRouteName): `/(app)/${AppRouteName}` {
   return `/(app)/${name}`;
@@ -72,9 +82,9 @@ export function resolveAccess(role: Role | null | undefined, pathname: string): 
 export function drawerItems(role: Role | null | undefined): DrawerItemKey[] {
   if (!role) return [];
   const items: DrawerItemKey[] = [];
-  if (canWrite(role)) items.push('launch');
+  if (capabilities.canWrite(role)) items.push('launch');
   items.push('history', 'rehearsal', 'analytics');
-  if (isAdmin(role)) items.push('invite', 'members');
+  if (capabilities.canManageMembers(role)) items.push('invite', 'members');
   else items.push('request-access');
   items.push('account', 'leave');
   return items;
