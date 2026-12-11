@@ -6,6 +6,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import type { AppError, Result } from '@/data/client';
 import { isSupabaseConfigured, db, toAppError, toUserMessage } from '@/data/client';
+import { completeAuthRedirect } from '@/data/auth';
 import { decideLoadOutcome } from '@/data/load-outcome';
 import type { CongregationChangePayload } from '@/data/realtime';
 import { subscribeToCongregation } from '@/data/realtime';
@@ -25,36 +26,14 @@ function authRedirectUrl(): string {
   return Platform.OS === 'web' ? window.location.origin : Linking.createURL('auth/callback');
 }
 
-/**
- * Reads the session out of the URL returned by the OAuth browser flow on
- * native, where Supabase cannot inspect the redirect by itself.
- */
-async function completeOAuthRedirect(url: string): Promise<Error | null> {
-  if (!isSupabaseConfigured) return new Error('Supabase não configurado.');
-  const query = url.includes('?') ? url.slice(url.indexOf('?') + 1).split('#')[0] : '';
-  const fragment = url.includes('#') ? url.slice(url.indexOf('#') + 1) : '';
-  const hashParams = new URLSearchParams(fragment);
-  const queryParams = new URLSearchParams(query);
-  const code = queryParams.get('code');
-  const accessToken = hashParams.get('access_token') ?? queryParams.get('access_token');
-  const refreshToken = hashParams.get('refresh_token') ?? queryParams.get('refresh_token');
-  if (code) {
-    const { error } = await db.auth.exchangeCodeForSession(code);
-    return error ? new Error(error.message) : null;
-  }
-  if (accessToken && refreshToken) {
-    const { error } = await db.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-    return error ? new Error(error.message) : null;
-  }
-  return new Error('O acesso não retornou uma sessão válida.');
-}
-
-async function openOAuthUrl(url: string | null, redirectTo: string): Promise<Error | null> {
-  if (Platform.OS === 'web') return null;
-  if (!url) return new Error('Não foi possível abrir o acesso.');
+async function openOAuthUrl(url: string | null, redirectTo: string): Promise<Result<void>> {
+  if (Platform.OS === 'web') return { ok: true, value: undefined };
+  if (!url) return { ok: false, error: { code: 'auth', message: 'Não foi possível abrir o acesso.' } };
   const result = await WebBrowser.openAuthSessionAsync(url, redirectTo);
-  if (result.type !== 'success' || !result.url) return new Error('Acesso cancelado.');
-  return completeOAuthRedirect(result.url);
+  if (result.type !== 'success' || !result.url) {
+    return { ok: false, error: { code: 'auth', message: 'Acesso cancelado.' } };
+  }
+  return completeAuthRedirect(result.url);
 }
 
 /** Converts a Supabase `{ data, error }` response into a `Result`. */
@@ -175,7 +154,7 @@ type SessionContextValue = {
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, applySession] = useState<Session | null>(null);
   const [membership, setMembership] = useState<MembershipWithCongregation | null>(null);
   const [services, setServices] = useState<ServiceSummary[]>([]);
   const [performances, setPerformances] = useState<PerformanceSummary[]>([]);
@@ -198,11 +177,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let active = true;
     db.auth.getSession().then(({ data }) => {
       if (!active) return;
-      setSession(data.session);
+      applySession(data.session);
       setAuthReady(true);
     });
     const { data: auth } = db.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
+      applySession(next);
       setAuthReady(true);
     });
     return () => {
@@ -500,7 +479,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const result = await execute(async () => {
       const { data, error } = await db.auth.signInAnonymously({ options: { data: { display_name: displayName || 'Participante' } } });
       if (error) return { ok: false, error: toAppError(error) };
-      setSession(data.session);
+      applySession(data.session);
       return { ok: true, value: data.session };
     }, { successMessage: 'Sessão anônima iniciada.' });
     return result.ok;
@@ -535,7 +514,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const result = await execute(async () => {
       const { data, error } = await db.auth.signInWithPassword({ email: normalizeEmail(email), password });
       if (error) return { ok: false, error: toAppError(error) };
-      setSession(data.session);
+      applySession(data.session);
       return { ok: true, value: data.session };
     }, { successMessage: 'Acesso confirmado.' });
     return result.ok;
@@ -549,8 +528,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         options: { redirectTo, skipBrowserRedirect: Platform.OS !== 'web' },
       });
       if (error) return { ok: false, error: toAppError(error) };
-      const oauthError = await openOAuthUrl(data.url ?? null, redirectTo);
-      if (oauthError) return { ok: false, error: toAppError(oauthError) };
+      const oauth = await openOAuthUrl(data.url ?? null, redirectTo);
+      if (!oauth.ok) return oauth;
       return { ok: true, value: undefined };
     }, { successMessage: 'Acesso com Google confirmado.' });
     return result.ok;
@@ -591,8 +570,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         options: { redirectTo, skipBrowserRedirect: Platform.OS !== 'web' },
       });
       if (error) return { ok: false, error: toAppError(error) };
-      const oauthError = await openOAuthUrl(data.url ?? null, redirectTo);
-      if (oauthError) return { ok: false, error: toAppError(oauthError) };
+      const oauth = await openOAuthUrl(data.url ?? null, redirectTo);
+      if (!oauth.ok) return oauth;
       return { ok: true, value: undefined };
     }, { successMessage: 'Conta Google vinculada.' });
     return result.ok;
@@ -606,7 +585,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const { data, error } = await db.auth.signInAnonymously({ options: { data: { display_name: memberName || 'Admin' } } });
         if (error) return { ok: false, error: toAppError(error) };
         activeSession = data.session;
-        setSession(activeSession);
+        applySession(activeSession);
       }
       activeUserId = activeSession?.user.id;
       const { error } = await db.rpc('create_congregation', {
