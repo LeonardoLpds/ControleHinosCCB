@@ -4,10 +4,10 @@ import { AppDrawer } from '@/components/app-drawer';
 import { Page } from '@/components/kit';
 import { SessionLoadError } from '@/components/session-load-error';
 import { Text } from '@/components/ui/typography';
-import { useSession } from '@/context/session-context';
+import { useIdentity } from '@/context/session-context';
 
 export default function AppLayout() {
-  const { ready, session, membership, loadError } = useSession();
+  const { ready, session, membership, loadError } = useIdentity();
 
   if (!ready) {
     if (loadError) {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/ui/typography';
-import { useSession } from '@/context/session-context';
+import { useIdentity, useSessionActions } from '@/context/session-context';
 import { getAccountLinkLabel, isGoogleOAuthEnabled } from '@/lib/account-recovery';
 import { isValidEmail } from '@/lib/email-validation';
 import { BottomSheet } from '@/components/bottom-sheet';
@@ -12,7 +12,7 @@ const signInModes = [['password', 'E-mail + Senha'], ['magic', 'Magic Link']] as
 type ModalProps = { visible: boolean; onClose: () => void };
 
 export function SignInModal({ visible, onClose }: ModalProps) {
-  const { busy, message, setMessage, sendEmailLink, signInWithPassword, signInWithGoogle } = useSession();
+  const { busy, message, setMessage, sendEmailLink, signInWithPassword, signInWithGoogle } = useSessionActions();
   const [mode, setMode] = useState<string>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -77,7 +77,8 @@ export function SignInModal({ visible, onClose }: ModalProps) {
 }
 
 export function AccountLinkModal({ visible, onClose }: ModalProps) {
-  const { session, busy, message, setMessage, linkAccount, linkGoogle } = useSession();
+  const { session } = useIdentity();
+  const { busy, message, setMessage, linkAccount, linkGoogle } = useSessionActions();
   const hasEmail = Boolean(session?.user.email);
   const isAnonymous = Boolean(session?.user.is_anonymous);
   const label = getAccountLinkLabel(hasEmail, isAnonymous);

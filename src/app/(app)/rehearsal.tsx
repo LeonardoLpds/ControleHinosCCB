@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/typography';
 import { useFocusEffect } from 'expo-router';
-import { useSession } from '@/context/session-context';
+import { useIdentity } from '@/context/session-context';
 import { validateSongRange } from '@/domain/song';
 import type { SongKind } from '@/domain/song';
 import { formatRehearsalBadge, splitRehearsalItems } from '@/lib/rehearsal';
@@ -53,7 +53,7 @@ function SectionHeader({ label }: { label: string }) {
 }
 
 export default function RehearsalScreen() {
-  const { membership, role, configured } = useSession();
+  const { membership, role, configured } = useIdentity();
   const congregationId = membership?.congregation_id ?? null;
   const writable = capabilities.canWrite(role);
 

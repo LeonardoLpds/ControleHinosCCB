@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Text } from '@/components/ui/typography';
-import { useSession } from '@/context/session-context';
+import { useIdentity, useSessionActions } from '@/context/session-context';
 import { extractInviteCode } from '@/lib/invites';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button, Notice, TextField } from '@/components/kit';
@@ -23,7 +23,8 @@ export function RedeemInviteModal({
   autoAccept = false,
   onClose,
 }: RedeemInviteModalProps) {
-  const { session, startAnonymous, redeemInvitation, busy, message, setMessage } = useSession();
+  const { session } = useIdentity();
+  const { startAnonymous, redeemInvitation, busy, message, setMessage } = useSessionActions();
   const [name, setName] = useState(initialName);
   const [code, setCode] = useState(() => extractInviteCode(initialCode));
   const submitted = useRef(false);

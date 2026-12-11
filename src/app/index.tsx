@@ -4,7 +4,7 @@ import { Text } from '@/components/ui/typography';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import * as Linking from 'expo-linking';
-import { useSession } from '@/context/session-context';
+import { useIdentity, useSessionActions } from '@/context/session-context';
 import { initialRoute } from '@/domain/permissions';
 import { extractInviteCode } from '@/lib/invites';
 import { findCongregationByName, searchCongregations } from '@/data/congregation';
@@ -22,19 +22,8 @@ const SEARCH_DEBOUNCE_MS = 200;
 const keywordStyle = { color: '#5D6675', borderBottomWidth: 1, borderBottomColor: '#D3D8E1' } as const;
 
 export default function InicialScreen() {
-  const {
-    configured,
-    ready,
-    session,
-    membership,
-    role,
-    message,
-    busy,
-    loadError,
-    setMessage,
-    startAnonymous,
-    joinCongregation,
-  } = useSession();
+  const { configured, ready, session, membership, role, loadError } = useIdentity();
+  const { message, busy, setMessage, startAnonymous, joinCongregation } = useSessionActions();
   const params = useLocalSearchParams<{ invite?: string | string[] }>();
   const url = Linking.useURL();
   const [name, setName] = useState('');

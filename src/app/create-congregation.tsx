@@ -4,7 +4,7 @@ import { Text } from '@/components/ui/typography';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Button, Notice, Page, TextField } from '@/components/kit';
-import { useSession } from '@/context/session-context';
+import { useIdentity, useSessionActions } from '@/context/session-context';
 import { isValidEmail, normalizeEmail } from '@/lib/email-validation';
 
 const keywordStyle = { color: '#5D6675', borderBottomWidth: 1, borderBottomColor: '#D3D8E1' } as const;
@@ -16,7 +16,8 @@ const keywordStyle = { color: '#5D6675', borderBottomWidth: 1, borderBottomColor
  */
 export default function CreateCongregationScreen() {
   const { name, congregationName } = useLocalSearchParams<{ name?: string; congregationName?: string }>();
-  const { configured, message, busy, setMessage, createCongregation } = useSession();
+  const { configured } = useIdentity();
+  const { message, busy, setMessage, createCongregation } = useSessionActions();
   const [email, setEmail] = useState('');
 
   const memberName = (name ?? '').trim();

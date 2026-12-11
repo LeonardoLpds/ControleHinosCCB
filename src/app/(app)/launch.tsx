@@ -6,7 +6,7 @@ import { Redirect, useIsFocused, useNavigation } from 'expo-router';
 import type { Href } from 'expo-router';
 import type { DrawerNavigationProp } from 'expo-router/drawer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSession } from '@/context/session-context';
+import { useIdentity, useSessionActions, useSessionData } from '@/context/session-context';
 import {
   formatSongCode,
   getNextPosition,
@@ -42,7 +42,9 @@ const newKey = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch
 });
 
 export default function LaunchScreen() {
-  const { role, appendSong, services, performances } = useSession();
+  const { role } = useIdentity();
+  const { services, performances } = useSessionData();
+  const { appendSong } = useSessionActions();
   const [serviceDate, setServiceDate] = useState(todayIso);
   const [serviceType, setServiceType] = useState<ServiceType>('official');
   const [position, setPosition] = useState<Position>('silence');

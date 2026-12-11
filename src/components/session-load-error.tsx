@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Notice } from '@/components/kit';
-import { useSession } from '@/context/session-context';
+import { useIdentity } from '@/context/session-context';
 import { toUserMessage } from '@/data/client';
 
 /**
@@ -8,7 +8,7 @@ import { toUserMessage } from '@/data/client';
  * a screen would otherwise render empty. It never renders empty collections.
  */
 export function SessionLoadError() {
-  const { loadError, retryLoad } = useSession();
+  const { loadError, retryLoad } = useIdentity();
   const [retrying, setRetrying] = useState(false);
 
   if (!loadError) return null;
