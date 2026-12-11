@@ -1,4 +1,4 @@
-import { formatSongCode, positionLabels, positionShortLabels, serviceLabels } from '../domain/song';
+import { formatSongCode, positionLabels, positionShortLabels, positions, serviceLabels } from '../domain/song';
 import type { ServiceType } from '../domain/song';
 import { formatDateBR } from '../domain/date';
 import type { PerformanceRow, ServiceRow, ServiceWithPerformances } from '../domain/service';
@@ -37,8 +37,11 @@ export function filterServices(
 }
 
 /**
- * Keeps the performances of one service, ordered by ordinal. Without a
- * `serviceId` the result stays grouped per service, each group ordinal-sorted.
+ * Keeps the performances of one service, ordered by liturgical position and
+ * then by ordinal. Position is the order of the culto (GLOSSARY.md), so two
+ * executions recorded concurrently still render in service order even when
+ * their ordinals were assigned in the opposite order. Without a `serviceId`
+ * the result stays grouped per service, each group sorted the same way.
  */
 export function filterPerformances(
   performances: readonly HistoryPerformance[],
@@ -46,7 +49,11 @@ export function filterPerformances(
 ): HistoryPerformance[] {
   return performances
     .filter((performance) => filters.serviceId === undefined || performance.service_id === filters.serviceId)
-    .sort((left, right) => left.service_id.localeCompare(right.service_id) || left.ordinal - right.ordinal);
+    .sort((left, right) => (
+      left.service_id.localeCompare(right.service_id)
+      || positions.indexOf(left.position) - positions.indexOf(right.position)
+      || left.ordinal - right.ordinal
+    ));
 }
 
 export type HistoryGroup = ServiceWithPerformances<HistoryService, HistoryPerformance>;
@@ -62,7 +69,7 @@ export function formatServiceHeading(
 
 /**
  * Filters the services, attaches their performances and orders the groups by
- * date, newest first. Performances stay ordinal-sorted inside each group.
+ * date, newest first. Performances stay position-sorted inside each group.
  */
 export function groupHistory(
   services: readonly HistoryService[],

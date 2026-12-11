@@ -72,6 +72,17 @@ describe('filterPerformances', () => {
 
     expect(result.map((item) => item.id)).toEqual(['visible-1', 'visible-2', 'other-service']);
   });
+
+  it('orders by liturgical position even when concurrent ordinals arrive inverted', () => {
+    const concurrent = [
+      performance({ id: 'hymn-2', ordinal: 1, position: 'hymn_2' }),
+      performance({ id: 'hymn-1', ordinal: 2, position: 'hymn_1' }),
+    ];
+
+    const result = filterPerformances(concurrent);
+
+    expect(result.map((item) => item.id)).toEqual(['hymn-1', 'hymn-2']);
+  });
 });
 
 describe('groupHistory', () => {
