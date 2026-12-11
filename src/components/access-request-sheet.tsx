@@ -4,7 +4,7 @@ import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import { getRequestableRoles } from '@/lib/access-requests';
 import type { RequestableRole } from '@/lib/access-requests';
-import { roleLabels } from '@/lib/rbac';
+import { roleLabels } from '@/domain/permissions';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/kit';
 

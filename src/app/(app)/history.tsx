@@ -5,9 +5,9 @@ import type { Href } from 'expo-router';
 import { Text, TextInput } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import type { Performance } from '@/context/session-context';
-import type { Position, ServiceType, SongKind } from '@/lib/domain';
-import { positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/lib/domain';
-import { formatDateBR } from '@/lib/date';
+import type { Position, ServiceType, SongKind } from '@/domain/song';
+import { positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/domain/song';
+import { formatDateBR } from '@/domain/date';
 import {
   canEditPerformance,
   canManageService,
@@ -18,7 +18,7 @@ import {
   groupHistory,
 } from '@/lib/history';
 import { markForRehearsal } from '@/lib/rehearsal';
-import { canWrite } from '@/lib/rbac';
+import { canWrite } from '@/domain/permissions';
 import { runRpc } from '@/lib/rpc';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';

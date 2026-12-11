@@ -1,8 +1,8 @@
-import { formatSongCode, positionLabels, positionShortLabels, serviceLabels } from './domain';
-import type { Position, ServiceType, SongKind } from './domain';
-import { formatDateBR } from './date';
-import { canWrite, isAdmin } from './rbac';
-import type { Role } from './rbac';
+import { formatSongCode, positionLabels, positionShortLabels, serviceLabels } from '../domain/song';
+import type { Position, ServiceType, SongKind } from '../domain/song';
+import { formatDateBR } from '../domain/date';
+import { canWrite, isAdmin } from '../domain/permissions';
+import type { Role } from '../domain/permissions';
 
 /** Shape of a service row needed by the Histórico screen. */
 export type HistoryService = {

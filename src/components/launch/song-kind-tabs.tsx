@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/typography';
-import type { SongKind } from '@/lib/domain';
+import type { SongKind } from '@/domain/song';
 
 export type SongKindTabsProps = {
   kind: SongKind;

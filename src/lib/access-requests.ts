@@ -1,4 +1,4 @@
-import type { Role } from './rbac';
+import type { Role } from '../domain/permissions';
 
 /** Access levels a member can ask an admin to grant, given their current role. */
 export type RequestableRole = 'write' | 'admin';

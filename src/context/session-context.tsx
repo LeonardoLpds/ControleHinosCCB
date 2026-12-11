@@ -5,11 +5,11 @@ import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import { parseSong } from '@/lib/domain';
-import type { Position, ServiceType } from '@/lib/domain';
+import { parseSong } from '@/domain/song';
+import type { Position, ServiceType } from '@/domain/song';
 import { invokePerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
-import type { Role } from '@/lib/rbac';
+import type { Role } from '@/domain/permissions';
 import { isValidEmail, normalizeEmail } from '@/lib/email-validation';
 
 function authRedirectUrl(): string {

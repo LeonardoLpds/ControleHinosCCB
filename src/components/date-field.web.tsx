@@ -3,7 +3,7 @@ import type { ChangeEvent } from 'react';
 import { DayPicker } from '@daypicker/react';
 import type { ClassNames } from '@daypicker/react';
 import { ptBR } from '@daypicker/react/locale/pt-BR';
-import { dateToIso, isoToDate } from '@/lib/date';
+import { dateToIso, isoToDate } from '@/domain/date';
 import styles from './date-field.module.css';
 import { dateFieldAccessibleName, dateFieldDisplay } from './date-field.types';
 import type { DateFieldProps } from './date-field.types';
