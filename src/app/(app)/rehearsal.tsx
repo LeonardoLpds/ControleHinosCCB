@@ -5,15 +5,15 @@ import { useFocusEffect } from 'expo-router';
 import { useSession } from '@/context/session-context';
 import { validateSongRange } from '@/domain/song';
 import type { SongKind } from '@/domain/song';
+import { formatRehearsalBadge, splitRehearsalItems } from '@/lib/rehearsal';
+import type { RehearsalItem } from '@/lib/rehearsal';
 import {
-  fetchRehearsalItems,
-  formatRehearsalBadge,
+  listRehearsalItems,
   markForRehearsal,
   reopenRehearsalItem,
   resolveRehearsalItem,
-  splitRehearsalItems,
-} from '@/lib/rehearsal';
-import type { RehearsalItem } from '@/lib/rehearsal';
+} from '@/data/rehearsal';
+import type { Result } from '@/data/client';
 import { subscribeToCongregation } from '@/data/realtime';
 import { capabilities } from '@/domain/permissions';
 import { BottomSheet } from '@/components/bottom-sheet';
@@ -79,14 +79,14 @@ export default function RehearsalScreen() {
       setError('Supabase não configurado.');
       return;
     }
-    try {
-      setItems(await fetchRehearsalItems(congregationId));
+    const result = await listRehearsalItems(congregationId);
+    if (result.ok) {
+      setItems(result.value);
       setError('');
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar os ensaios.');
-    } finally {
-      setLoading(false);
+    } else {
+      setError(result.error.message);
     }
+    setLoading(false);
   }, [congregationId, configured]);
 
   useFocusEffect(useCallback(() => {
@@ -104,12 +104,16 @@ export default function RehearsalScreen() {
 
   const { pending, done } = useMemo(() => splitRehearsalItems(items), [items]);
 
-  async function run(action: () => Promise<void>, success: string): Promise<boolean> {
+  async function run(action: () => Promise<Result<unknown>>, success: string): Promise<boolean> {
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      await action();
+      const result = await action();
+      if (!result.ok) {
+        setError(result.error.message);
+        return false;
+      }
       setNotice(success);
       await load();
       return true;
@@ -147,7 +151,7 @@ export default function RehearsalScreen() {
     const reason = addReason.trim();
     setAddError('');
     void run(
-      () => markForRehearsal(addKind, number, reason).then(() => undefined),
+      () => markForRehearsal(addKind, number, reason),
       `${formatRehearsalBadge(addKind, number)} adicionado para ensaio.`,
     ).then((saved) => {
       if (!saved) return;

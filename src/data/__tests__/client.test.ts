@@ -1,6 +1,27 @@
 import { describe, expect, it } from 'vitest';
 
-import { toAppError, toUserMessage } from '../client';
+import { runQuery, toAppError, toUserMessage } from '../client';
+
+describe('runQuery', () => {
+  it('wraps resolved data in a successful Result', async () => {
+    await expect(runQuery<string>(() => Promise.resolve({ data: 'ok', error: null })))
+      .resolves.toEqual({ ok: true, value: 'ok' });
+  });
+
+  it('normalizes a query error into a failed Result', async () => {
+    const postgrest = { code: '42501', message: 'permission denied', details: '', hint: '' };
+
+    const result = await runQuery(() => Promise.resolve({ data: null, error: postgrest }));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'database', message: 'permission denied' } });
+  });
+
+  it('turns a rejected client call into a failed Result', async () => {
+    const result = await runQuery(() => Promise.reject(new Error('Supabase não configurado.')));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'unknown', message: 'Supabase não configurado.' } });
+  });
+});
 
 describe('toAppError', () => {
   it('normalizes a PostgrestError-like object', () => {

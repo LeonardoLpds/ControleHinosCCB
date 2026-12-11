@@ -13,10 +13,9 @@ import {
   formatPerformancePosition,
   groupHistory,
 } from '@/lib/history';
-import { markForRehearsal } from '@/lib/rehearsal';
 import { capabilities } from '@/domain/permissions';
-import { runRpc } from '@/lib/rpc';
-import { db } from '@/data/client';
+import { markForRehearsal } from '@/data/rehearsal';
+import { removePerformance, removeService } from '@/data/services';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
 import { SelectMenu } from '@/components/launch/select-menu';
@@ -92,11 +91,14 @@ export default function HistoryScreen() {
     setServiceType('all');
   }
 
-  function removeService() {
+  function removeSelectedService() {
     if (!serviceToRemove) return;
     const serviceId = serviceToRemove;
     setServiceToRemove(null);
-    void run(() => db.from('services').delete().eq('id', serviceId), 'Culto removido.');
+    void run(async () => {
+      const result = await removeService(serviceId);
+      if (!result.ok) throw result.error;
+    }, 'Culto removido.');
   }
 
   // Closes the position dropdown on Escape before the sheet's own handler
@@ -165,10 +167,11 @@ export default function HistoryScreen() {
       return;
     }
     const target = rehearsalTarget;
-    void run(
-      () => markForRehearsal(target.kind, target.number, reason, target.id),
-      `${formatPerformanceCode(target)} marcado para ensaio.`,
-    ).then((saved) => {
+    void run(async () => {
+      const result = await markForRehearsal(target.kind, target.number, reason, target.id);
+      if (!result.ok) throw new Error(result.error.message);
+      return result.value;
+    }, `${formatPerformanceCode(target)} marcado para ensaio.`).then((saved) => {
       if (saved) closeRehearsal();
     });
   }
@@ -247,7 +250,10 @@ export default function HistoryScreen() {
             icon={{ ios: 'trash', android: 'delete', web: 'delete' }}
             accessibilityLabel={`Remover execução ${formatPerformanceCode(item)}`}
             testID={`history-remove-${item.id}`}
-            onPress={() => runRpc(run, 'remove_performance', { target_id: item.id }, 'Execução removida.')}
+            onPress={() => void run(async () => {
+              const result = await removePerformance(item.id);
+              if (!result.ok) throw result.error;
+            }, 'Execução removida.')}
           /> : null}
         </View>
       </View>)}
@@ -322,7 +328,7 @@ export default function HistoryScreen() {
       <Text className="text-[15px] leading-[22px] text-text">
         Todas as Execuções deste Culto também serão removidas. Esta ação não pode ser desfeita.
       </Text>
-      <Button label="Remover" variant="danger" testID="history-service-confirm-remove" onPress={removeService} />
+      <Button label="Remover" variant="danger" testID="history-service-confirm-remove" onPress={removeSelectedService} />
     </BottomSheet>
   </Page>;
 }

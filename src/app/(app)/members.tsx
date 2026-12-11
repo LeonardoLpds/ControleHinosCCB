@@ -9,8 +9,7 @@ import { useSession } from '@/context/session-context';
 import type { MemberListItem } from '@/domain/membership';
 import { isLastAdmin } from '@/lib/access-requests';
 import { capabilities, roleLabels } from '@/domain/permissions';
-import { runRpc } from '@/lib/rpc';
-import { db } from '@/data/client';
+import { removeMember, reviewWriteRequest, setMemberRole } from '@/data/members';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button, Notice, Option, Page, useFocusOutline } from '@/components/kit';
 
@@ -71,11 +70,13 @@ export default function MembersScreen() {
   const selectedMember = members.find((member) => member.user_id === selectedMemberId) ?? null;
   const selectedRequest = requests.find((request) => request.user_id === selectedMemberId) ?? null;
 
-  function removeMember(member: MemberListItem) {
-    void run(() => db.rpc('remove_member', { target_user: member.user_id }), 'Membro removido.')
-      .then((removed) => {
-        if (removed) setSelectedMemberId(null);
-      });
+  function removeSelectedMember(member: MemberListItem) {
+    void run(async () => {
+      const result = await removeMember(member.user_id);
+      if (!result.ok) throw result.error;
+    }, 'Membro removido.').then((removed) => {
+      if (removed) setSelectedMemberId(null);
+    });
   }
 
   return <Page>
@@ -124,7 +125,10 @@ export default function MembersScreen() {
               label={label}
               selected={selectedMember.role === value}
               testID={`member-role-${selectedMember.user_id}-${value}`}
-              onPress={() => runRpc(run, 'set_member_role', { target_user: selectedMember.user_id, new_role: value }, 'Papel atualizado.')}
+              onPress={() => void run(async () => {
+                const result = await setMemberRole(selectedMember.user_id, value);
+                if (!result.ok) throw result.error;
+              }, 'Papel atualizado.')}
             />)}
           </View>
 
@@ -137,14 +141,20 @@ export default function MembersScreen() {
                 className="flex-1"
                 label="Aprovar"
                 testID={`access-approve-${selectedRequest.id}`}
-                onPress={() => runRpc(run, 'review_write_request', { request_id: selectedRequest.id, approve: true }, 'Solicitação aprovada.')}
+                onPress={() => void run(async () => {
+                  const result = await reviewWriteRequest(selectedRequest.id, true);
+                  if (!result.ok) throw result.error;
+                }, 'Solicitação aprovada.')}
               />
               <Button
                 className="flex-1"
                 label="Recusar"
                 variant="secondary"
                 testID={`access-refuse-${selectedRequest.id}`}
-                onPress={() => runRpc(run, 'review_write_request', { request_id: selectedRequest.id, approve: false }, 'Solicitação recusada.')}
+                onPress={() => void run(async () => {
+                  const result = await reviewWriteRequest(selectedRequest.id, false);
+                  if (!result.ok) throw result.error;
+                }, 'Solicitação recusada.')}
               />
             </View>
           </View> : null}
@@ -153,7 +163,7 @@ export default function MembersScreen() {
             label="Remover membro"
             variant="secondary"
             testID={`member-remove-${selectedMember.user_id}`}
-            onPress={() => removeMember(selectedMember)}
+            onPress={() => removeSelectedMember(selectedMember)}
           />
         </>}
       </View> : null}
