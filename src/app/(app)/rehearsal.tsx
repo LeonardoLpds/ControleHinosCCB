@@ -14,7 +14,7 @@ import {
   splitRehearsalItems,
 } from '@/lib/rehearsal';
 import type { RehearsalItem } from '@/lib/rehearsal';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { db } from '@/data/client';
 import { capabilities } from '@/domain/permissions';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button, Notice, Option, Page, TextField, useFocusOutline } from '@/components/kit';
@@ -53,7 +53,7 @@ function SectionHeader({ label }: { label: string }) {
 }
 
 export default function RehearsalScreen() {
-  const { membership, role } = useSession();
+  const { membership, role, configured } = useSession();
   const congregationId = membership?.congregation_id ?? null;
   const writable = capabilities.canWrite(role);
 
@@ -74,7 +74,7 @@ export default function RehearsalScreen() {
       setLoading(false);
       return;
     }
-    if (!isSupabaseConfigured) {
+    if (!configured) {
       setLoading(false);
       setError('Supabase não configurado.');
       return;
@@ -87,22 +87,22 @@ export default function RehearsalScreen() {
     } finally {
       setLoading(false);
     }
-  }, [congregationId]);
+  }, [congregationId, configured]);
 
   useFocusEffect(useCallback(() => {
     void load();
   }, [load]));
 
   useEffect(() => {
-    if (!congregationId || !supabase) return;
-    const channel = supabase.channel(`rehearsal:${congregationId}`)
+    if (!congregationId) return;
+    const channel = db.channel(`rehearsal:${congregationId}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'rehearsal_items', filter: `congregation_id=eq.${congregationId}` },
         () => { void load(); },
       )
       .subscribe();
-    return () => { void supabase?.removeChannel(channel); };
+    return () => { void db.removeChannel(channel); };
   }, [congregationId, load]);
 
   const { pending, done } = useMemo(() => splitRehearsalItems(items), [items]);

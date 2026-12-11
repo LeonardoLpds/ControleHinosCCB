@@ -16,7 +16,7 @@ import {
 import { markForRehearsal } from '@/lib/rehearsal';
 import { capabilities } from '@/domain/permissions';
 import { runRpc } from '@/lib/rpc';
-import { supabase } from '@/lib/supabase';
+import { db } from '@/data/client';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
 import { SelectMenu } from '@/components/launch/select-menu';
@@ -93,10 +93,10 @@ export default function HistoryScreen() {
   }
 
   function removeService() {
-    if (!serviceToRemove || !supabase) return;
+    if (!serviceToRemove) return;
     const serviceId = serviceToRemove;
     setServiceToRemove(null);
-    void run(() => supabase!.from('services').delete().eq('id', serviceId), 'Culto removido.');
+    void run(() => db.from('services').delete().eq('id', serviceId), 'Culto removido.');
   }
 
   // Closes the position dropdown on Escape before the sheet's own handler
