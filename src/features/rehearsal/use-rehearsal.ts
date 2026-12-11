@@ -7,13 +7,13 @@ import { formatRehearsalBadge, splitRehearsalItems } from '@/lib/rehearsal';
 import type { RehearsalItem } from '@/lib/rehearsal';
 import {
   listRehearsalItems,
-  markForRehearsal,
   reopenRehearsalItem,
   resolveRehearsalItem,
 } from '@/data/rehearsal';
 import type { Result } from '@/data/client';
 import { subscribeToCongregation } from '@/data/realtime';
 import { capabilities } from '@/domain/permissions';
+import { useMarkForRehearsal } from './mark-for-rehearsal';
 
 /**
  * Owns everything the rehearsal screen does: the pending/done lists, the
@@ -30,11 +30,13 @@ export function useRehearsal() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [addOpen, setAddOpen] = useState(false);
   const [addKind, setAddKind] = useState<SongKind>('hymn');
   const [addNumber, setAddNumber] = useState('');
-  const [addReason, setAddReason] = useState('');
-  const [addError, setAddError] = useState('');
+  const mark = useMarkForRehearsal({
+    run,
+    successMessage: (target) => `${formatRehearsalBadge(target.kind, target.number)} adicionado para ensaio.`,
+    onSuccess: () => setAddNumber(''),
+  });
 
   const load = useCallback(async () => {
     if (!congregationId) {
@@ -96,53 +98,27 @@ export function useRehearsal() {
   function openAddSheet() {
     setAddKind('hymn');
     setAddNumber('');
-    setAddReason('');
-    setAddError('');
-    setAddOpen(true);
-  }
-
-  function closeAddSheet() {
-    setAddOpen(false);
-    setAddError('');
+    mark.open({ kind: 'hymn', number: 0 });
   }
 
   function selectAddKind(kind: SongKind) {
     setAddKind(kind);
     setAddNumber('');
-    setAddError('');
+    mark.clearError();
   }
 
   function changeAddNumber(text: string) {
     setAddNumber(text.replace(/\D/g, ''));
-    setAddError('');
-  }
-
-  function changeAddReason(text: string) {
-    setAddReason(text);
-    setAddError('');
+    mark.clearError();
   }
 
   function saveManual() {
     const number = Number(addNumber);
     if (!addNumber.trim() || !validateSongRange(addKind, number)) {
-      setAddError(addKind === 'hymn' ? 'Use um Hino de 1 a 480.' : 'Use um Coro de 1 a 6.');
+      mark.reportError(addKind === 'hymn' ? 'Use um Hino de 1 a 480.' : 'Use um Coro de 1 a 6.');
       return;
     }
-    if (!addReason.trim()) {
-      setAddError('Informe o motivo do ensaio.');
-      return;
-    }
-    const reason = addReason.trim();
-    setAddError('');
-    void run(
-      () => markForRehearsal(addKind, number, reason),
-      `${formatRehearsalBadge(addKind, number)} adicionado para ensaio.`,
-    ).then((saved) => {
-      if (!saved) return;
-      setAddOpen(false);
-      setAddNumber('');
-      setAddReason('');
-    });
+    void mark.submit({ kind: addKind, number });
   }
 
   function toggleItem(item: RehearsalItem) {
@@ -162,17 +138,13 @@ export function useRehearsal() {
     notice,
     pending,
     done,
-    addOpen,
     addKind,
     addNumber,
-    addReason,
-    addError,
     openAddSheet,
-    closeAddSheet,
     selectAddKind,
     changeAddNumber,
-    changeAddReason,
     saveManual,
     toggleItem,
+    mark,
   };
 }

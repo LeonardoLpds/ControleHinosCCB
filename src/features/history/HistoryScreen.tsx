@@ -6,7 +6,8 @@ import { BottomSheet } from '@/components/bottom-sheet';
 import { DateField } from '@/components/date-field';
 import { SelectMenu } from '@/components/launch/select-menu';
 import { SongKindTabs } from '@/components/launch/song-kind-tabs';
-import { Button, IconButton, Notice, Option, Page, TextField, useFocusOutline } from '@/components/kit';
+import { MarkForRehearsalSheet } from '@/features/rehearsal/mark-for-rehearsal';
+import { Button, IconButton, Notice, Option, Page, useFocusOutline } from '@/components/kit';
 import { serviceTypeFilters, serviceTypeShortLabels, shortDate } from './labels';
 import { useHistory } from './use-history';
 
@@ -63,13 +64,8 @@ export function HistoryScreen() {
     toggleEditPosition,
     selectEditPosition,
     saveEdit,
-    rehearsalTarget,
-    rehearsalReason,
-    rehearsalError,
+    rehearsal,
     openRehearsal,
-    closeRehearsal,
-    changeRehearsalReason,
-    saveRehearsal,
     serviceToRemove,
     requestServiceRemoval,
     closeServiceRemoval,
@@ -203,19 +199,16 @@ export function HistoryScreen() {
       <Button label="Salvar correção" testID="history-edit-save" onPress={saveEdit} />
     </BottomSheet>
 
-    <BottomSheet visible={rehearsalTarget !== null} onClose={closeRehearsal} title="Marcar para ensaio" testID="history-rehearsal-sheet">
-      {rehearsalTarget ? <Text className="text-[15px] leading-[22px] text-text">{formatPerformanceCode(rehearsalTarget)} · {positionLabels[rehearsalTarget.position]}</Text> : null}
-      <TextField
-        label="Motivo"
-        testID="history-rehearsal-reason"
-        value={rehearsalReason}
-        onChangeText={changeRehearsalReason}
-        placeholder="Ex.: andamento lento na 2ª estrofe"
-        multiline
-      />
-      {rehearsalError ? <Text accessibilityRole="alert" testID="history-rehearsal-error" className="text-danger text-[14px]">{rehearsalError}</Text> : null}
-      <Button label="Salvar" testID="history-rehearsal-save" onPress={saveRehearsal} />
-    </BottomSheet>
+    <MarkForRehearsalSheet
+      flow={rehearsal}
+      title="Marcar para ensaio"
+      testID="history-rehearsal-sheet"
+      reasonTestID="history-rehearsal-reason"
+      errorTestID="history-rehearsal-error"
+      saveTestID="history-rehearsal-save"
+    >
+      {rehearsal.target ? <Text className="text-[15px] leading-[22px] text-text">{formatPerformanceCode(rehearsal.target)} · {positionLabels[rehearsal.target.position]}</Text> : null}
+    </MarkForRehearsalSheet>
 
     <BottomSheet
       visible={serviceToRemove !== null}

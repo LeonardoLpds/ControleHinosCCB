@@ -11,7 +11,7 @@ import { NumberDisplay } from '@/components/launch/number-display';
 import { SelectMenu } from '@/components/launch/select-menu';
 import { SongKindTabs } from '@/components/launch/song-kind-tabs';
 import { RollingText } from '@/components/launch/rolling-text';
-import { Button, TextField } from '@/components/kit';
+import { MarkForRehearsalSheet } from '@/features/rehearsal/mark-for-rehearsal';
 import { useLaunch } from './use-launch';
 
 /** Visual composition of the launch screen. Behavior lives in `useLaunch`. */
@@ -31,10 +31,7 @@ export function LaunchScreen() {
     draft,
     openMenu,
     thisServiceSheetOpen,
-    rehearsalTarget,
-    rehearsalReason,
-    rehearsalError,
-    savingRehearsal,
+    rehearsal,
     servicePerformances,
     lastPerformance,
     lastCode,
@@ -52,9 +49,6 @@ export function LaunchScreen() {
     retry,
     handleKey,
     openRehearsalSheet,
-    closeRehearsalSheet,
-    changeRehearsalReason,
-    saveRehearsal,
   } = useLaunch();
 
   return (
@@ -256,27 +250,15 @@ export function LaunchScreen() {
         )}
       </BottomSheet>
 
-      <BottomSheet
-        visible={Boolean(rehearsalTarget)}
-        onClose={closeRehearsalSheet}
-        title={rehearsalTarget ? `Ensaio · ${formatRehearsalBadge(rehearsalTarget.kind, rehearsalTarget.number)}` : 'Marcar para ensaio'}
+      <MarkForRehearsalSheet
+        flow={rehearsal}
+        title={rehearsal.target ? `Ensaio · ${formatRehearsalBadge(rehearsal.target.kind, rehearsal.target.number)}` : 'Marcar para ensaio'}
         testID="rehearsal-sheet"
-      >
-        <TextField
-          label="Motivo"
-          testID="rehearsal-reason-input"
-          value={rehearsalReason}
-          onChangeText={changeRehearsalReason}
-          placeholder="Ex.: andamento lento na 2ª estrofe"
-          multiline
-        />
-        {rehearsalError ? <Text accessibilityRole="alert" testID="rehearsal-error" className="text-danger text-[14px]">{rehearsalError}</Text> : null}
-        <Button
-          label={savingRehearsal ? 'Salvando…' : 'Salvar'}
-          testID="rehearsal-save-button"
-          onPress={saveRehearsal}
-        />
-      </BottomSheet>
+        reasonTestID="rehearsal-reason-input"
+        errorTestID="rehearsal-error"
+        saveTestID="rehearsal-save-button"
+        saveLabel={rehearsal.saving ? 'Salvando…' : 'Salvar'}
+      />
     </View>
   );
 }
