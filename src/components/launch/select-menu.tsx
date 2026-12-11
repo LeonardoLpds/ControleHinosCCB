@@ -55,7 +55,7 @@ export function SelectMenu({
         className="min-h-11 justify-center gap-[5px] py-1"
       >
         <Text
-          className="text-[9px] uppercase tracking-[2px] text-inkMuted"
+          className="text-[9px] uppercase tracking-[2px] text-textTertiary"
           style={{ fontFamily: 'Archivo', fontWeight: '500' }}
         >
           {label}
@@ -66,13 +66,13 @@ export function SelectMenu({
               testID={triggerTestID ? `${triggerTestID}-value` : undefined}
               value={selectedLabel}
               containerClassName="shrink"
-              textClassName="text-[15px] text-ink"
+              textClassName="text-[15px] text-text"
               textStyle={{ fontFamily: 'SpaceGrotesk', fontWeight: '500' }}
             />
           ) : (
             <Text
               numberOfLines={1}
-              className="shrink text-[15px] text-ink"
+              className="shrink text-[15px] text-text"
               style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500' }}
             >
               {selectedLabel}
@@ -80,7 +80,7 @@ export function SelectMenu({
           )}
           <Text
             aria-hidden
-            className="text-[12px] text-inkMuted"
+            className="text-[12px] text-textTertiary"
             style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
           >
             ⌄
@@ -93,7 +93,7 @@ export function SelectMenu({
           testID={panelTestID}
           style={panelMinWidth ? { minWidth: panelMinWidth } : undefined}
           className={[
-            'absolute top-full z-10 min-w-full border border-hairline bg-paper',
+            'absolute top-full z-10 min-w-full border border-border bg-bg',
             align === 'end' ? 'right-0' : 'left-0',
           ].join(' ')}
         >
@@ -109,12 +109,12 @@ export function SelectMenu({
                 onPress={() => onSelect(option.value)}
                 className={[
                   'h-11 flex-row items-center gap-3 px-3.5',
-                  active ? 'bg-ink' : 'active:bg-paperSoft',
+                  active ? 'bg-accent' : 'active:bg-surfaceMuted',
                 ].join(' ')}
               >
                 <Text
                   numberOfLines={1}
-                  className={`text-[13px] ${active ? 'text-paper' : 'text-ink'}`}
+                  className={`text-[13px] ${active ? 'text-onAccent' : 'text-text'}`}
                   style={{ fontFamily: 'SpaceGrotesk', fontWeight: active ? '500' : '400' }}
                 >
                   {option.label}

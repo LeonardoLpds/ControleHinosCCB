@@ -20,8 +20,6 @@ type Panel = 'account' | null;
 
 const SEARCH_DEBOUNCE_MS = 200;
 
-const keywordStyle = { color: '#5D6675', borderBottomWidth: 1, borderBottomColor: '#D3D8E1' } as const;
-
 export default function InicialScreen() {
   const { configured, ready, session, membership, role, loadError } = useIdentity();
   const { message, busy, setMessage, startAnonymous, joinCongregation } = useSessionActions();
@@ -141,7 +139,7 @@ export default function InicialScreen() {
       <Text className="text-[28px] font-medium tracking-[-1px] text-text">A paz de Deus.</Text>
       <View className="flex-row flex-wrap items-baseline justify-center">
         <Text className="text-[11px] text-textSecondary">Entre na sua </Text>
-        <Text className="text-[11px]" style={keywordStyle}>Comum Congregação</Text>
+        <Text className="text-[11px] text-textSecondary border-b border-border">Comum Congregação</Text>
         <Text className="text-[11px] text-textSecondary">.</Text>
       </View>
     </View>

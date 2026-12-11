@@ -106,8 +106,7 @@ export function HistoryScreen() {
     {groups.map(({ service, performances: rows }) => <View key={service.id} testID={`history-service-${service.id}`} className="gap-1.5 pt-1">
       <View className="flex-row items-baseline gap-2">
         <Text
-          className="text-[17px] font-semibold"
-          style={{ color: '#5D6675', borderBottomWidth: 1, borderBottomColor: '#D3D8E1' }}
+          className="text-[17px] font-semibold text-textSecondary border-b border-border"
         >
           {shortDate(service.service_date)}
         </Text>

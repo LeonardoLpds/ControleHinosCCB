@@ -7,8 +7,6 @@ import { Button, Notice, Page, TextField } from '@/components/kit';
 import { useIdentity, useSessionActions } from '@/context/session-context';
 import { isValidEmail, normalizeEmail } from '@/lib/email-validation';
 
-const keywordStyle = { color: '#5D6675', borderBottomWidth: 1, borderBottomColor: '#D3D8E1' } as const;
-
 /**
  * Tela 2 (Nova Congregação): the first user of a new Comum Congregação only
  * informs an e-mail and becomes admin immediately, without prior confirmation
@@ -55,7 +53,7 @@ export default function CreateCongregationScreen() {
     <Text className="text-[13px] leading-[20px] text-textSecondary">{greeting}</Text>
     <View className="flex-row flex-wrap items-baseline">
       <Text className="text-[13px] leading-[20px] text-textSecondary">Como primeiro usuário você terá </Text>
-      <Text className="text-[13px] leading-[20px]" style={keywordStyle}>acesso total</Text>
+      <Text className="text-[13px] leading-[20px] text-textSecondary border-b border-border">acesso total</Text>
       <Text className="text-[13px] leading-[20px] text-textSecondary">.</Text>
     </View>
     <View className="mt-2 w-full max-w-[300px] self-center gap-3">

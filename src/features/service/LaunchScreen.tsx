@@ -52,7 +52,7 @@ export function LaunchScreen() {
   } = useLaunch();
 
   return (
-    <View className="flex-1 bg-paper" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+    <View className="flex-1 bg-bg" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
       <View className="mx-auto w-full max-w-[520px] flex-1 px-5">
         {/* Cabeçalho: menu, marca e data. */}
         <View className="h-11 flex-row items-center gap-2.5">
@@ -65,13 +65,13 @@ export function LaunchScreen() {
             className="h-11 w-11 items-center justify-center active:opacity-60"
           >
             <View className="gap-1">
-              <View className="h-[1.5px] w-[18px] bg-ink" />
-              <View className="h-[1.5px] w-[18px] bg-ink" />
-              <View className="h-[1.5px] w-[18px] bg-ink" />
+              <View className="h-[1.5px] w-[18px] bg-text" />
+              <View className="h-[1.5px] w-[18px] bg-text" />
+              <View className="h-[1.5px] w-[18px] bg-text" />
             </View>
           </Pressable>
           <Text
-            className="text-[12px] text-ink"
+            className="text-[12px] text-text"
             style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500', letterSpacing: 2 }}
           >
             HINOS CCB
@@ -158,7 +158,7 @@ export function LaunchScreen() {
 
           {draft ? (
             <View className="w-full items-center gap-1">
-              <Text className="text-center text-[11px] text-inkMuted">
+              <Text className="text-center text-[11px] text-textTertiary">
                 Rascunho pendente: {draft.value} · {serviceLabels[draft.serviceType]} em {formatDateBR(draft.serviceDate)} · {positionLabels[draft.position]}
               </Text>
               <Pressable
@@ -167,7 +167,7 @@ export function LaunchScreen() {
                 onPress={retry}
                 className="min-h-11 justify-center px-2 active:opacity-60"
               >
-                <Text className="text-[11px] text-ink underline">Tentar novamente</Text>
+                <Text className="text-[11px] text-text underline">Tentar novamente</Text>
               </Pressable>
             </View>
           ) : null}
@@ -185,7 +185,7 @@ export function LaunchScreen() {
             className="min-h-11 flex-row items-center gap-1.5 active:opacity-60"
           >
             <Text
-              className="text-[9px] text-inkMuted"
+              className="text-[9px] text-textTertiary"
               style={{ fontFamily: 'Archivo', fontWeight: '500', letterSpacing: 1.5 }}
             >
               NESTE CULTO
@@ -194,11 +194,11 @@ export function LaunchScreen() {
               <RollingText
                 testID="neste-culto-last"
                 value={`· ${lastCode}`}
-                textClassName="text-[9px] text-inkMuted"
+                textClassName="text-[9px] text-textTertiary"
                 textStyle={{ fontFamily: 'Archivo', fontWeight: '500', letterSpacing: 1.5 }}
               />
             ) : null}
-            <Text className="text-[9px] text-inkMuted">›</Text>
+            <Text className="text-[9px] text-textTertiary">›</Text>
           </Pressable>
           {lastPerformance ? (
             <Pressable
@@ -209,7 +209,7 @@ export function LaunchScreen() {
               className="min-h-11 justify-center active:opacity-60"
             >
               <Text
-                className="text-[9px] text-ink"
+                className="text-[9px] text-text"
                 style={{ fontFamily: 'Archivo', fontWeight: '500', letterSpacing: 1.5 }}
               >
                 MARCAR PARA ENSAIAR ›

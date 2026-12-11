@@ -64,7 +64,7 @@ function DigitSlot({ digit, index, duration, stagger, reduced, ghost, invalid }:
     return () => animation.stop();
   }, [digit, duration, index, reduced, stagger, translateY]);
 
-  const color = ghost ? 'text-inkGhost' : invalid ? 'text-danger' : 'text-ink';
+  const color = ghost ? 'text-textDisabled' : invalid ? 'text-danger' : 'text-text';
 
   return (
     <View className="h-[116px] overflow-hidden">

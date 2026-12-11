@@ -54,7 +54,7 @@ export function DateField({ value, onChange, label, min, max, testID, variant = 
     >
       {variant === 'plain' ? (
         <Text
-          className="text-[10px] text-ink"
+          className="text-[10px] text-text"
           style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500', letterSpacing: 1 }}
         >
           {display}
