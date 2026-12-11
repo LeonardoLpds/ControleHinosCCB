@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState, type RefObject } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { HostInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from 'expo-router';
 import { Drawer, useDrawerStatus } from 'expo-router/drawer';
 import type { DrawerContentComponentProps, DrawerHeaderProps } from 'expo-router/drawer';
 import { SymbolView } from 'expo-symbols';
 import { useCSSVariable } from 'uniwind';
+import { useDismissable } from '@/components/overlays/use-dismissable';
 import { Text } from '@/components/ui/typography';
 import { ExternalLink } from '@/components/external-link';
 import { useFocusOutline } from '@/components/kit';
@@ -55,12 +57,13 @@ export function AppDrawer() {
   const backgroundColor = useCSSVariable('--color-bg') as string | undefined;
   const drawerBackground = useCSSVariable('--color-surface') as string | undefined;
   const overlayColor = useCSSVariable('--color-scrim') as string | undefined;
+  const triggerRef = useRef<HostInstance>(null);
 
   return (
     <Drawer
-      drawerContent={(props) => <AppDrawerContent {...props} />}
+      drawerContent={(props) => <AppDrawerContent {...props} triggerRef={triggerRef} />}
       screenOptions={{
-        header: (props) => <AppHeader {...props} />,
+        header: (props) => <AppHeader {...props} triggerRef={triggerRef} />,
         drawerPosition: 'left',
         drawerType: isExpanded ? 'permanent' : 'front',
         drawerStyle: {
@@ -86,7 +89,7 @@ export function AppDrawer() {
   );
 }
 
-function AppHeader({ navigation }: DrawerHeaderProps) {
+function AppHeader({ navigation, triggerRef }: DrawerHeaderProps & { triggerRef: RefObject<HostInstance | null> }) {
   const { congregationName, loadError, retryLoad } = useIdentity();
   const insets = useSafeAreaInsets();
   // Every drawer screen keeps its header mounted. Only the focused one owns
@@ -100,6 +103,7 @@ function AppHeader({ navigation }: DrawerHeaderProps) {
     >
       <View className="h-11 flex-row items-center gap-2.5">
         <Pressable
+          ref={focused ? triggerRef : undefined}
           nativeID={focused ? triggerId : undefined}
           testID={focused ? 'open-drawer' : undefined}
           accessibilityRole="button"
@@ -182,7 +186,11 @@ function DrawerSectionLabel({ children }: { children: string }) {
   );
 }
 
-function AppDrawerContent({ navigation, state }: DrawerContentComponentProps) {
+function AppDrawerContent({
+  navigation,
+  state,
+  triggerRef,
+}: DrawerContentComponentProps & { triggerRef: RefObject<HostInstance | null> }) {
   const {
     session,
     membership,
@@ -199,25 +207,20 @@ function AppDrawerContent({ navigation, state }: DrawerContentComponentProps) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [accessRequestOpen, setAccessRequestOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const panelRef = useRef<HostInstance>(null);
 
   const items = drawerItems(role);
   const activeRoute = state.routes[state.index]?.name;
 
-  // The drawer does not document a focus trap, so web keyboard handling is
-  // ours: Escape closes the overlay drawer and returns focus to the trigger.
-  useEffect(() => {
-    if (Platform.OS !== 'web' || isExpanded || drawerStatus !== 'open') return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      navigation.closeDrawer();
-      document.getElementById(triggerId)?.focus();
-    };
-
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [drawerStatus, isExpanded, navigation]);
+  // The overlay drawer traps focus, closes on Escape or outside press and
+  // returns focus to the hamburger. Expanded keeps the permanent sidebar.
+  useDismissable({
+    open: !isExpanded && drawerStatus === 'open',
+    onClose: () => navigation.closeDrawer(),
+    containerRef: panelRef,
+    triggerRef,
+    trapFocus: true,
+  });
 
   const close = () => {
     if (!isExpanded) navigation.closeDrawer();
@@ -277,7 +280,7 @@ function AppDrawerContent({ navigation, state }: DrawerContentComponentProps) {
   }
 
   return (
-    <View style={styles.panel} className="bg-surface">
+    <View ref={panelRef} style={styles.panel} className="bg-surface">
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={{ paddingTop: insets.top + 20 }}>
           <Text className="text-text text-[16px] font-semibold">{congregationName}</Text>

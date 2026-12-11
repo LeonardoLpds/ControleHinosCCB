@@ -38,7 +38,6 @@ export function LaunchScreen() {
     invalidNumber,
     canSubmit,
     toggleMenu,
-    closeMenu,
     openThisServiceSheet,
     closeThisServiceSheet,
     selectServiceType,
@@ -218,16 +217,6 @@ export function LaunchScreen() {
           ) : null}
         </View>
 
-        {/* Fecha o dropdown ao tocar fora; fica abaixo dos selects. */}
-        {openMenu ? (
-          <Pressable
-            className="absolute inset-0 z-[5]"
-            onPress={closeMenu}
-            accessible={false}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-        ) : null}
       </View>
 
       <BottomSheet

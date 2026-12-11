@@ -1,4 +1,7 @@
+import { useRef } from 'react';
 import { Pressable, View } from 'react-native';
+import type { HostInstance } from 'react-native';
+import { useDismissable } from '@/components/overlays/use-dismissable';
 import { Text } from '@/components/ui/typography';
 import { RollingText } from './rolling-text';
 
@@ -43,10 +46,23 @@ export function SelectMenu({
 }: SelectMenuProps) {
   const selected = options.find((option) => option.value === value);
   const selectedLabel = selected?.label ?? value;
+  const containerRef = useRef<HostInstance>(null);
+  const triggerRef = useRef<HostInstance>(null);
+
+  // The overlays module owns Escape and outside press for every menu.
+  useDismissable({
+    open,
+    onClose: () => {
+      if (open) onToggle();
+    },
+    containerRef,
+    triggerRef,
+  });
 
   return (
-    <View className="relative" style={{ zIndex: open ? 20 : 0 }}>
+    <View ref={containerRef} className="relative" style={{ zIndex: open ? 20 : 0 }}>
       <Pressable
+        ref={triggerRef}
         testID={triggerTestID}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${selectedLabel}`}

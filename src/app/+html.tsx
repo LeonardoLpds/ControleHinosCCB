@@ -12,7 +12,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="theme-color" />
         <link rel="manifest" href="/manifest.json" />
         {headNodes}
-        <script dangerouslySetInnerHTML={{ __html: "(() => { const meta = document.querySelector('meta[name=\"theme-color\"]'); if (!meta) return; const apply = () => { const color = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim(); if (color) meta.setAttribute('content', color); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply, { once: true }); else apply(); if (typeof matchMedia === 'function') matchMedia('(prefers-color-scheme: dark)').addEventListener('change', apply); })();" }} />
+        <script dangerouslySetInnerHTML={{ __html: "(() => { const meta = document.querySelector('meta[name=\"theme-color\"]'); if (!meta) return; const apply = () => { const color = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim(); if (color) meta.setAttribute('content', color); }; if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', apply, { once: true }); else apply(); if (typeof matchMedia === 'function') matchMedia('(prefers-color-scheme: dark)').addEventListener('change', apply); })();" }} />
         <ScrollViewStyleReset />
       </head>
       <body {...bodyAttributes}>
