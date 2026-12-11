@@ -12,7 +12,7 @@ import { useFocusOutline } from '@/components/kit';
 import { InviteSheet } from '@/components/invite-sheet';
 import { AccessRequestSheet } from '@/components/access-request-sheet';
 import { AccountLinkModal } from '@/components/account-modals';
-import { useSession } from '@/context/session-context';
+import { useIdentity, useSessionActions } from '@/context/session-context';
 import { useTheme } from '@/context/theme-context';
 import { toUserMessage } from '@/data/client';
 import { useBreakpoints } from '@/hooks/use-breakpoints';
@@ -87,7 +87,7 @@ export function AppDrawer() {
 }
 
 function AppHeader({ navigation }: DrawerHeaderProps) {
-  const { congregationName, loadError, retryLoad } = useSession();
+  const { congregationName, loadError, retryLoad } = useIdentity();
   const insets = useSafeAreaInsets();
   // Every drawer screen keeps its header mounted. Only the focused one owns
   // the trigger id/testID so the DOM stays unique and Escape can focus it.
@@ -188,9 +188,8 @@ function AppDrawerContent({ navigation, state }: DrawerContentComponentProps) {
     membership,
     role,
     congregationName,
-    busy,
-    leaveCongregation,
-  } = useSession();
+  } = useIdentity();
+  const { busy, leaveCongregation } = useSessionActions();
   const { isExpanded } = useBreakpoints();
   const { theme, toggleTheme } = useTheme();
   const drawerStatus = useDrawerStatus();

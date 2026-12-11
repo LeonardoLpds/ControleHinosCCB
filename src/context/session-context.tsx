@@ -116,24 +116,34 @@ type ExecuteOptions = {
 export type Membership = Pick<MemberRow, 'congregation_id' | 'role' | 'display_name'>;
 export type MembershipWithCongregation = Membership & { congregationName: string | null };
 
-type SessionContextValue = {
+/** Who the user is and whether the session can be used. */
+type IdentityContextValue = {
   configured: boolean;
+  authReady: boolean;
   ready: boolean;
   session: Session | null;
   membership: MembershipWithCongregation | null;
   role: Role | null;
   congregationName: string;
+  /** Last failed session load. Cleared by a successful load. */
+  loadError: AppError | null;
+  retryLoad: () => Promise<void>;
+};
+
+/** The congregation collections the session has loaded. */
+type SessionDataContextValue = {
   services: ServiceSummary[];
   performances: PerformanceSummary[];
   members: MemberListItem[];
   requests: WriteRequestSummary[];
+};
+
+/** User feedback and every command the session exposes. */
+type SessionActionsContextValue = {
   message: string;
   busy: boolean;
-  /** Last failed session load. Cleared by a successful load. */
-  loadError: AppError | null;
   setMessage: (message: string) => void;
   load: (targetUserId?: string) => Promise<boolean>;
-  retryLoad: () => Promise<void>;
   run: (action: () => PromiseLike<unknown>, success: string) => Promise<boolean>;
   startAnonymous: (displayName: string) => Promise<boolean>;
   sendEmailLink: (email: string, displayName?: string) => Promise<boolean>;
@@ -151,7 +161,9 @@ type SessionContextValue = {
   saveCorrection: (id: string, value: string, position: Position) => Promise<boolean>;
 };
 
-const SessionContext = createContext<SessionContextValue | null>(null);
+const IdentityContext = createContext<IdentityContextValue | null>(null);
+const SessionDataContext = createContext<SessionDataContextValue | null>(null);
+const SessionActionsContext = createContext<SessionActionsContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, applySession] = useState<Session | null>(null);
@@ -693,23 +705,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
   }, [run]);
 
-  const value = useMemo<SessionContextValue>(() => ({
+  const identity = useMemo<IdentityContextValue>(() => ({
     configured: isSupabaseConfigured,
+    authReady,
     ready: authReady && dataReady,
     session,
     membership,
     role,
     congregationName: membership?.congregationName ?? 'Comum Congregação',
+    loadError,
+    retryLoad,
+  }), [authReady, dataReady, session, membership, role, loadError, retryLoad]);
+
+  const data = useMemo<SessionDataContextValue>(() => ({
     services,
     performances,
     members,
     requests,
+  }), [services, performances, members, requests]);
+
+  const actions = useMemo<SessionActionsContextValue>(() => ({
     message,
     busy,
-    loadError,
     setMessage,
     load,
-    retryLoad,
     run,
     startAnonymous,
     sendEmailLink,
@@ -726,18 +745,37 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     appendSong,
     saveCorrection,
   }), [
-    authReady, dataReady, session, membership, role, services, performances, members, requests,
-    message, busy, loadError, load, retryLoad, run, startAnonymous, sendEmailLink, signInWithPassword, signInWithGoogle,
+    message, busy, load, run, startAnonymous, sendEmailLink, signInWithPassword, signInWithGoogle,
     linkAccount, linkGoogle, createCongregation,
     joinCongregation, redeemInvitation, leaveCongregation, requestAccess, issueInvitation,
     appendSong, saveCorrection,
   ]);
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <IdentityContext.Provider value={identity}>
+      <SessionDataContext.Provider value={data}>
+        <SessionActionsContext.Provider value={actions}>
+          {children}
+        </SessionActionsContext.Provider>
+      </SessionDataContext.Provider>
+    </IdentityContext.Provider>
+  );
 }
 
-export function useSession(): SessionContextValue {
-  const value = useContext(SessionContext);
-  if (!value) throw new Error('useSession must be used inside SessionProvider');
+export function useIdentity(): IdentityContextValue {
+  const value = useContext(IdentityContext);
+  if (!value) throw new Error('useIdentity must be used inside SessionProvider');
+  return value;
+}
+
+export function useSessionData(): SessionDataContextValue {
+  const value = useContext(SessionDataContext);
+  if (!value) throw new Error('useSessionData must be used inside SessionProvider');
+  return value;
+}
+
+export function useSessionActions(): SessionActionsContextValue {
+  const value = useContext(SessionActionsContext);
+  if (!value) throw new Error('useSessionActions must be used inside SessionProvider');
   return value;
 }

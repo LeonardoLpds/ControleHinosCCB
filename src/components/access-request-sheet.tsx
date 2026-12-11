@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/ui/typography';
-import { useSession } from '@/context/session-context';
+import { useIdentity, useSessionActions } from '@/context/session-context';
 import { getRequestableRoles } from '@/lib/access-requests';
 import type { RequestableRole } from '@/lib/access-requests';
 import { roleLabels } from '@/domain/permissions';
@@ -9,7 +9,8 @@ import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/kit';
 
 export function AccessRequestSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { role, requestAccess, busy } = useSession();
+  const { role } = useIdentity();
+  const { requestAccess, busy } = useSessionActions();
   const [sentRole, setSentRole] = useState<RequestableRole | null>(null);
   const options = role ? getRequestableRoles(role) : [];
 

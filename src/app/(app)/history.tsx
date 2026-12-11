@@ -3,7 +3,7 @@ import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Text, TextInput } from '@/components/ui/typography';
-import { useSession } from '@/context/session-context';
+import { useIdentity, useSessionActions, useSessionData } from '@/context/session-context';
 import type { PerformanceRow } from '@/domain/service';
 import type { Position, ServiceType, SongKind } from '@/domain/song';
 import { positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/domain/song';
@@ -59,7 +59,9 @@ function RemoveServiceButton({ testID, onPress }: { testID: string; onPress: () 
 }
 
 export default function HistoryScreen() {
-  const { role, services, performances, message, busy, run, load, saveCorrection } = useSession();
+  const { role } = useIdentity();
+  const { services, performances } = useSessionData();
+  const { message, busy, run, load, saveCorrection } = useSessionActions();
   const [dateFilter, setDateFilter] = useState('');
   const [serviceType, setServiceType] = useState<ServiceType | 'all'>('all');
 

@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { useCSSVariable } from 'uniwind';
 import { Text } from '@/components/ui/typography';
-import { useSession } from '@/context/session-context';
+import { useIdentity, useSessionActions, useSessionData } from '@/context/session-context';
 import type { MemberListItem } from '@/domain/membership';
 import { isLastAdmin } from '@/lib/access-requests';
 import { capabilities, roleLabels } from '@/domain/permissions';
@@ -60,7 +60,9 @@ function MemberRow({ member, isCurrent, first, onPress }: {
 }
 
 export default function MembersScreen() {
-  const { session, role, members, requests, message, busy, run } = useSession();
+  const { session, role } = useIdentity();
+  const { members, requests } = useSessionData();
+  const { message, busy, run } = useSessionActions();
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
 
   if (!capabilities.canManageMembers(role)) return <Redirect href={'/(app)/history' as Href} />;

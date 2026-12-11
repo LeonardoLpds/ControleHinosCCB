@@ -11,7 +11,7 @@ import { DarkTheme, DefaultTheme, Redirect, Stack, ThemeProvider as NavigationTh
 import type { Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { SessionProvider, useSession } from '@/context/session-context';
+import { SessionProvider, useIdentity } from '@/context/session-context';
 import { ThemeProvider, useTheme } from '@/context/theme-context';
 import { resolveAccess } from '@/domain/permissions';
 
@@ -19,7 +19,7 @@ SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const { theme } = useTheme();
-  const { ready, role } = useSession();
+  const { ready, role } = useIdentity();
   const pathname = usePathname();
   const redirect = ready ? resolveAccess(role, pathname) : null;
 
