@@ -8,7 +8,7 @@ import { Text } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
 import type { MemberListItem } from '@/domain/membership';
 import { isLastAdmin } from '@/lib/access-requests';
-import { isAdmin, roleLabels } from '@/domain/permissions';
+import { capabilities, roleLabels } from '@/domain/permissions';
 import { runRpc } from '@/lib/rpc';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';
@@ -64,7 +64,7 @@ export default function MembersScreen() {
   const { session, role, members, requests, message, busy, run } = useSession();
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
 
-  if (!isAdmin(role)) return <Redirect href={'/(app)/history' as Href} />;
+  if (!capabilities.canManageMembers(role)) return <Redirect href={'/(app)/history' as Href} />;
 
   const currentUserId = session?.user.id ?? '';
   const lastAdmin = isLastAdmin(members, currentUserId);

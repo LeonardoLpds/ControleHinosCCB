@@ -11,6 +11,7 @@ import { planSubmission } from '@/domain/submission';
 import { invokePerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
 import type { Role } from '@/domain/permissions';
+import { capabilities } from '@/domain/permissions';
 import type { MemberListItem, MemberRow, WriteRequestSummary } from '@/domain/membership';
 import type { PerformanceSummary, ServiceSummary } from '@/domain/service';
 import { isValidEmail, normalizeEmail } from '@/lib/email-validation';
@@ -145,7 +146,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     const freshMember = member as Membership;
     // Use the role from the freshly fetched membership, never a stale closure.
-    const isAdmin = freshMember.role === 'admin';
+    const canManageMembers = capabilities.canManageMembers(freshMember.role);
     const [congregationResult, serviceResult, memberResult, requestResult] = await Promise.all([
       supabase.from('congregations').select('id,name,city').eq('id', freshMember.congregation_id).maybeSingle(),
       supabase
@@ -154,8 +155,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         .eq('congregation_id', freshMember.congregation_id)
         .order('service_date', { ascending: false })
         .limit(100),
-      isAdmin ? supabase.rpc('list_members') : Promise.resolve({ data: [] as MemberListItem[] }),
-      isAdmin
+      canManageMembers ? supabase.rpc('list_members') : Promise.resolve({ data: [] as MemberListItem[] }),
+      canManageMembers
         ? supabase.from('write_requests').select('id,user_id,status,requested_role').eq('congregation_id', freshMember.congregation_id).eq('status', 'pending')
         : Promise.resolve({ data: [] as WriteRequestSummary[] }),
     ]);

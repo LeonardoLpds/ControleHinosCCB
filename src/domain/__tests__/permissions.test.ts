@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canWrite, drawerItems, initialRoute, isAdmin, resolveAccess, roleLabel, type Role } from '../permissions';
+import { capabilities, drawerItems, initialRoute, resolveAccess, roleLabel, type Role } from '../permissions';
 
 describe('initial route by role', () => {
   it('sends unauthenticated or membership-less users to the inicial screen', () => {
@@ -44,19 +44,33 @@ describe('route access guard', () => {
   });
 });
 
-describe('role predicates', () => {
+describe('capability table', () => {
   it('treats write and admin as writers', () => {
-    expect(canWrite('read')).toBe(false);
-    expect(canWrite('write')).toBe(true);
-    expect(canWrite('admin')).toBe(true);
-    expect(canWrite(null)).toBe(false);
+    expect(capabilities.canWrite('read')).toBe(false);
+    expect(capabilities.canWrite('write')).toBe(true);
+    expect(capabilities.canWrite('admin')).toBe(true);
+    expect(capabilities.canWrite(null)).toBe(false);
   });
 
-  it('treats only admin as admin', () => {
-    expect(isAdmin('read')).toBe(false);
-    expect(isAdmin('write')).toBe(false);
-    expect(isAdmin('admin')).toBe(true);
-    expect(isAdmin(null)).toBe(false);
+  it('lets write and admin edit, remove and mark performances for rehearsal', () => {
+    for (const role of ['write', 'admin'] as const) {
+      expect(capabilities.canRemovePerformance(role)).toBe(true);
+      expect(capabilities.canMarkForRehearsal(role)).toBe(true);
+    }
+  });
+
+  it('keeps read strictly read-only', () => {
+    expect(capabilities.canRemovePerformance('read')).toBe(false);
+    expect(capabilities.canMarkForRehearsal('read')).toBe(false);
+    expect(capabilities.canRemoveService('read')).toBe(false);
+    expect(capabilities.canManageMembers('read')).toBe(false);
+  });
+
+  it('reserves service and member management to admins', () => {
+    expect(capabilities.canRemoveService('write')).toBe(false);
+    expect(capabilities.canRemoveService('admin')).toBe(true);
+    expect(capabilities.canManageMembers('write')).toBe(false);
+    expect(capabilities.canManageMembers('admin')).toBe(true);
   });
 });
 

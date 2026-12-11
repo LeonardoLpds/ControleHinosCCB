@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canEditPerformance,
-  canManageService,
-  canMarkForRehearsal,
-  canRemovePerformance,
   filterPerformances,
   filterServices,
   formatPerformanceCode,
@@ -135,27 +131,5 @@ describe('formatPerformanceLabel, formatPerformanceTitle and formatPerformancePo
     expect(formatPerformanceTitle(performance({ kind: 'chorus', number: 3 }))).toBe('Coro 3');
     expect(formatPerformancePosition(performance({ position: 'hymn_1' }))).toBe('Posição 1');
     expect(formatPerformancePosition(performance({ position: 'closing' }))).toBe('Posição E');
-  });
-});
-
-describe('role capabilities', () => {
-  it('lets write and admin edit, remove and mark performances for rehearsal', () => {
-    for (const role of ['write', 'admin'] as const) {
-      expect(canEditPerformance(role)).toBe(true);
-      expect(canRemovePerformance(role)).toBe(true);
-      expect(canMarkForRehearsal(role)).toBe(true);
-    }
-  });
-
-  it('keeps read strictly read-only', () => {
-    expect(canEditPerformance('read')).toBe(false);
-    expect(canRemovePerformance('read')).toBe(false);
-    expect(canMarkForRehearsal('read')).toBe(false);
-    expect(canManageService('read')).toBe(false);
-  });
-
-  it('reserves service removal to admins', () => {
-    expect(canManageService('write')).toBe(false);
-    expect(canManageService('admin')).toBe(true);
   });
 });

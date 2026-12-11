@@ -17,7 +17,7 @@ import {
   validateSongRange,
 } from '@/domain/song';
 import { formatDateBR, todayIso } from '@/domain/date';
-import { canWrite } from '@/domain/permissions';
+import { capabilities } from '@/domain/permissions';
 import type { Position, ServiceType, SongKind } from '@/domain/song';
 import { createPerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
@@ -99,7 +99,7 @@ export default function LaunchScreen() {
   const invalidNumber = hasNumber && !validateSongRange(songKind, Number(songInput));
   const canSubmit = hasNumber && !invalidNumber;
 
-  if (!canWrite(role)) return <Redirect href={'/(app)/history' as Href} />;
+  if (!capabilities.canWrite(role)) return <Redirect href={'/(app)/history' as Href} />;
 
   function focusInput() {
     setFocusRequest((request) => request + 1);

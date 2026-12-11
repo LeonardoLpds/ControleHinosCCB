@@ -9,16 +9,12 @@ import type { Position, ServiceType, SongKind } from '@/domain/song';
 import { positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/domain/song';
 import { formatDateBR } from '@/domain/date';
 import {
-  canEditPerformance,
-  canManageService,
-  canMarkForRehearsal,
-  canRemovePerformance,
   formatPerformanceCode,
   formatPerformancePosition,
   groupHistory,
 } from '@/lib/history';
 import { markForRehearsal } from '@/lib/rehearsal';
-import { canWrite } from '@/domain/permissions';
+import { capabilities } from '@/domain/permissions';
 import { runRpc } from '@/lib/rpc';
 import { supabase } from '@/lib/supabase';
 import { BottomSheet } from '@/components/bottom-sheet';
@@ -81,10 +77,10 @@ export default function HistoryScreen() {
 
   const [serviceToRemove, setServiceToRemove] = useState<string | null>(null);
 
-  const canEdit = canEditPerformance(role);
-  const canRemove = canRemovePerformance(role);
-  const canMark = canMarkForRehearsal(role);
-  const canManage = canManageService(role);
+  const canEdit = capabilities.canWrite(role);
+  const canRemove = capabilities.canRemovePerformance(role);
+  const canMark = capabilities.canMarkForRehearsal(role);
+  const canRemoveService = capabilities.canRemoveService(role);
 
   const groups = groupHistory(services, performances, { date: dateFilter, serviceType });
   const executionCount = groups.reduce((total, group) => total + group.performances.length, 0);
@@ -258,7 +254,7 @@ export default function HistoryScreen() {
 
       {rows.length === 0 ? <Text className="text-[15px] leading-[22px] text-text">Nenhuma execução registrada.</Text> : null}
 
-      {canManage ? <RemoveServiceButton
+      {canRemoveService ? <RemoveServiceButton
         testID={`history-service-remove-${service.id}`}
         onPress={() => setServiceToRemove(service.id)}
       /> : null}
@@ -266,7 +262,7 @@ export default function HistoryScreen() {
 
     {services.length === 0 ? <View testID="history-empty" className="items-center gap-3 py-8">
       <Text className="text-center text-[15px] text-textSecondary">Nenhum Culto registrado ainda.</Text>
-      {canWrite(role)
+      {capabilities.canWrite(role)
         ? <Button label="Lançar hinos" testID="history-empty-launch" onPress={() => router.push('/(app)/launch' as Href)} />
         : <Button label="Atualizar" testID="history-empty-refresh" onPress={() => void load()} />}
     </View> : null}

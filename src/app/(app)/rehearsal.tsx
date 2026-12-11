@@ -15,7 +15,7 @@ import {
 } from '@/lib/rehearsal';
 import type { RehearsalItem } from '@/lib/rehearsal';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import { canWrite } from '@/domain/permissions';
+import { capabilities } from '@/domain/permissions';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button, Notice, Option, Page, TextField, useFocusOutline } from '@/components/kit';
 
@@ -55,7 +55,7 @@ function SectionHeader({ label }: { label: string }) {
 export default function RehearsalScreen() {
   const { membership, role } = useSession();
   const congregationId = membership?.congregation_id ?? null;
-  const writable = canWrite(role);
+  const writable = capabilities.canWrite(role);
 
   const [items, setItems] = useState<RehearsalItem[]>([]);
   const [loading, setLoading] = useState(true);

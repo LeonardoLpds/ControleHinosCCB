@@ -17,7 +17,7 @@ import { useTheme } from '@/context/theme-context';
 import { useBreakpoints } from '@/hooks/use-breakpoints';
 import { getAccountLinkLabel } from '@/lib/account-recovery';
 import { formatDateBR, todayIso } from '@/domain/date';
-import { drawerItems, isAdmin, roleLabel, type DrawerItemKey } from '@/domain/permissions';
+import { capabilities, drawerItems, roleLabel, type DrawerItemKey } from '@/domain/permissions';
 
 const triggerId = 'drawer-trigger';
 
@@ -224,7 +224,7 @@ function AppDrawerContent({ navigation, state }: DrawerContentComponentProps) {
 
   function onItemPress(key: DrawerItemKey) {
     if (key === 'invite') {
-      if (!isAdmin(role)) return;
+      if (!capabilities.canManageMembers(role)) return;
       close();
       setInviteOpen(true);
       return;
