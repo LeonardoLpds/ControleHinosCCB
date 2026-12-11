@@ -617,6 +617,12 @@ test('Drawer sits on the left, overlays on mobile, stays permanent on desktop, c
 });
 
 test('Two writable sessions append concurrently with unique ordered performances', async ({ browser }) => {
+  // Every run starts from an empty service so the concurrent append race is
+  // exercised again instead of taking the replace-in-place path left by the
+  // previous run.
+  execFileSync('npx', ['--yes', 'supabase', 'db', 'query',
+    `delete from public.performances where service_id in (select id from public.services where congregation_id = '${congregationId}' and service_date = '2026-12-05' and service_type = 'official')`], { stdio: 'ignore' });
+
   const firstContext = await browser.newContext();
   const secondContext = await browser.newContext();
   const first = await firstContext.newPage();
@@ -634,7 +640,9 @@ test('Two writable sessions append concurrently with unique ordered performances
 
   for (const page of [first, second]) {
     await expect(page.getByText(/· Escrita/)).toBeVisible();
-    await openDrawerItem(page, 'drawer-launch');
+    // Navigate by URL: this test covers concurrent writes, not the drawer.
+    await page.goto('/launch');
+    await expect(page.getByTestId('service-type-trigger')).toBeVisible();
   }
   for (const [page, song, position] of [[first, '31', 'hymn_1'], [second, '32', 'hymn_2']]) {
     await pickDate(page, 'service-date', '2026-12-05');
@@ -650,7 +658,10 @@ test('Two writable sessions append concurrently with unique ordered performances
   }
 
   for (const page of [first, second]) {
-    await openDrawerItem(page, 'drawer-history');
+    // A fresh navigation reads both committed rows from the server: the
+    // assertion must not depend on Realtime between two accounts, which
+    // docs/PILOT.md leaves outside the pilot.
+    await page.goto('/history');
     await pickDate(page, 'history-date', '2026-12-05');
     const rows = page.locator('[data-testid^="history-performance-"]');
     await expect(rows).toHaveCount(2);
