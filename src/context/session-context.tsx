@@ -4,7 +4,9 @@ import type { Session } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { isSupabaseConfigured, db } from '@/data/client';
+import type { AppError } from '@/data/client';
+import { isSupabaseConfigured, db, toAppError } from '@/data/client';
+import { decideLoadOutcome } from '@/data/load-outcome';
 import { parseSong } from '@/domain/song';
 import type { Position } from '@/domain/song';
 import { planSubmission } from '@/domain/submission';
@@ -68,8 +70,11 @@ type SessionContextValue = {
   requests: WriteRequestSummary[];
   message: string;
   busy: boolean;
+  /** Last failed session load. Cleared by a successful load. */
+  loadError: AppError | null;
   setMessage: (message: string) => void;
-  load: () => Promise<void>;
+  load: (targetUserId?: string) => Promise<boolean>;
+  retryLoad: () => Promise<void>;
   run: (action: () => PromiseLike<unknown>, success: string) => Promise<boolean>;
   startAnonymous: (displayName: string) => Promise<boolean>;
   sendEmailLink: (email: string, displayName?: string) => Promise<boolean>;
@@ -97,6 +102,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [members, setMembers] = useState<MemberListItem[]>([]);
   const [requests, setRequests] = useState<WriteRequestSummary[]>([]);
   const [message, setMessage] = useState('');
+  const [loadError, setLoadError] = useState<AppError | null>(null);
   const [busy, setBusy] = useState(false);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [loadedUserId, setLoadedUserId] = useState<string | null | undefined>(isSupabaseConfigured ? undefined : null);
@@ -125,29 +131,39 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // A failed load never writes empty collections over what is on screen: it
+  // records `loadError` and leaves the previous data and `loadedUserId`
+  // untouched. A refresh failure therefore keeps the list and shows the
+  // message; a first load keeps `ready` false and shows the retry screen.
   const load = useCallback(async (targetUserId?: string) => {
     const activeUserId = targetUserId ?? userId;
-    if (!activeUserId) return;
+    if (!activeUserId) return false;
     const sequence = ++loadSequence.current;
-    const { data: member } = await db
+    const memberResult = await db
       .from('memberships')
       .select('congregation_id,role,display_name')
       .eq('user_id', activeUserId)
       .maybeSingle();
-    if (sequence !== loadSequence.current) return;
-    if (!member) {
+    if (sequence !== loadSequence.current) return false;
+    if (memberResult.error) {
+      setLoadError(toAppError(memberResult.error));
+      return false;
+    }
+    if (!memberResult.data) {
+      setLoadError(null);
       setMembership(null);
       setServices([]);
       setPerformances([]);
       setMembers([]);
       setRequests([]);
-      return;
+      setLoadedUserId(activeUserId);
+      return true;
     }
 
-    const freshMember = member as Membership;
+    const freshMember = memberResult.data as Membership;
     // Use the role from the freshly fetched membership, never a stale closure.
     const canManageMembers = capabilities.canManageMembers(freshMember.role);
-    const [congregationResult, serviceResult, memberResult, requestResult] = await Promise.all([
+    const [congregationResult, serviceResult, memberResultList, requestResult] = await Promise.all([
       db.from('congregations').select('id,name,city').eq('id', freshMember.congregation_id).maybeSingle(),
       db
         .from('services')
@@ -160,50 +176,71 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         ? db.from('write_requests').select('id,user_id,status,requested_role').eq('congregation_id', freshMember.congregation_id).eq('status', 'pending')
         : Promise.resolve({ data: [] as WriteRequestSummary[] }),
     ]);
-    if (sequence !== loadSequence.current) return;
+    if (sequence !== loadSequence.current) return false;
 
-    setMembership({ ...freshMember, congregationName: congregationResult.data?.name ?? null });
-    setServices((serviceResult.data ?? []) as ServiceSummary[]);
-    setMembers((memberResult.data ?? []) as MemberListItem[]);
-    setRequests((requestResult.data ?? []) as WriteRequestSummary[]);
+    const outcome = decideLoadOutcome([congregationResult, serviceResult, memberResultList, requestResult] as const);
+    if ('error' in outcome) {
+      setLoadError(outcome.error);
+      return false;
+    }
+    const [congregation, serviceRows, memberRows, requestRows] = outcome.data;
 
-    if (serviceResult.data?.length) {
-      const ids = serviceResult.data.map((service) => service.id);
-      const { data } = await db
+    let performanceRows: PerformanceSummary[] = [];
+    if (serviceRows?.length) {
+      const ids = serviceRows.map((service) => service.id);
+      const performanceResult = await db
         .from('performances')
         .select('id,service_id,kind,number,position,ordinal,created_by')
         .in('service_id', ids)
         .order('ordinal');
-      if (sequence !== loadSequence.current) return;
-      setPerformances((data ?? []) as PerformanceSummary[]);
-    } else setPerformances([]);
+      if (sequence !== loadSequence.current) return false;
+      if (performanceResult.error) {
+        setLoadError(toAppError(performanceResult.error));
+        return false;
+      }
+      performanceRows = (performanceResult.data ?? []) as PerformanceSummary[];
+    }
+
+    setLoadError(null);
+    setMembership({ ...freshMember, congregationName: congregation?.name ?? null });
+    setServices((serviceRows ?? []) as ServiceSummary[]);
+    setMembers((memberRows ?? []) as MemberListItem[]);
+    setRequests((requestRows ?? []) as WriteRequestSummary[]);
+    setPerformances(performanceRows);
+    setLoadedUserId(activeUserId);
+    return true;
   }, [userId]);
+
+  const retryLoad = useCallback(async () => {
+    await load();
+  }, [load]);
 
   useEffect(() => {
     if (!authReady) return;
-    let active = true;
     const sync = async () => {
       if (!userId) {
+        // Cancel any in-flight load so it cannot mark data for a signed-out user.
+        loadSequence.current += 1;
         recoveryAttempted.current = null;
+        setLoadError(null);
         setMembership(null);
         setServices([]);
         setPerformances([]);
         setMembers([]);
         setRequests([]);
-        if (active) setLoadedUserId(null);
+        setLoadedUserId(null);
         return;
       }
       await load();
-      if (active) setLoadedUserId(userId);
     };
     void sync();
-    return () => { active = false; };
   }, [authReady, userId, load]);
 
   // A verified sign-in (Magic Link, Google or password) on another device has
   // no membership yet: try to move the one stored under the same e-mail.
   useEffect(() => {
     if (!session || !userId) return;
+    if (loadError) return;
     if (session.user.is_anonymous || !session.user.email_confirmed_at) return;
     if (loadedUserId !== userId || membership) return;
     if (recoveryAttempted.current === userId) return;
@@ -222,7 +259,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     })();
     return () => { active = false; };
-  }, [session, userId, loadedUserId, membership, load]);
+  }, [session, userId, loadedUserId, membership, load, loadError]);
 
   const congregationId = membership?.congregation_id;
   useEffect(() => {
@@ -520,8 +557,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     requests,
     message,
     busy,
+    loadError,
     setMessage,
     load,
+    retryLoad,
     run,
     startAnonymous,
     sendEmailLink,
@@ -539,7 +578,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     saveCorrection,
   }), [
     authReady, dataReady, session, membership, role, services, performances, members, requests,
-    message, busy, load, run, startAnonymous, sendEmailLink, signInWithPassword, signInWithGoogle,
+    message, busy, loadError, load, retryLoad, run, startAnonymous, sendEmailLink, signInWithPassword, signInWithGoogle,
     linkAccount, linkGoogle, createCongregation,
     joinCongregation, redeemInvitation, leaveCongregation, requestAccess, issueInvitation,
     appendSong, saveCorrection,

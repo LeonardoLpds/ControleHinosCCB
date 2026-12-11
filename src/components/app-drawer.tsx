@@ -14,6 +14,7 @@ import { AccessRequestSheet } from '@/components/access-request-sheet';
 import { AccountLinkModal } from '@/components/account-modals';
 import { useSession } from '@/context/session-context';
 import { useTheme } from '@/context/theme-context';
+import { toUserMessage } from '@/data/client';
 import { useBreakpoints } from '@/hooks/use-breakpoints';
 import { getAccountLinkLabel } from '@/lib/account-recovery';
 import { formatDateBR, todayIso } from '@/domain/date';
@@ -86,7 +87,7 @@ export function AppDrawer() {
 }
 
 function AppHeader({ navigation }: DrawerHeaderProps) {
-  const { congregationName } = useSession();
+  const { congregationName, loadError, retryLoad } = useSession();
   const insets = useSafeAreaInsets();
   // Every drawer screen keeps its header mounted. Only the focused one owns
   // the trigger id/testID so the DOM stays unique and Escape can focus it.
@@ -119,6 +120,19 @@ function AppHeader({ navigation }: DrawerHeaderProps) {
           {formatDateBR(todayIso())}
         </Text>
       </View>
+      {loadError && focused ? (
+        <View className="flex-row items-center gap-2 pb-2">
+          <Text numberOfLines={1} className="flex-1 text-[11px] text-danger">{toUserMessage(loadError)}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tentar carregar os dados de novo"
+            onPress={() => void retryLoad()}
+            className="min-h-8 justify-center px-1 active:opacity-60"
+          >
+            <Text className="text-[11px] font-semibold text-accent">Tentar de novo</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
