@@ -5,8 +5,10 @@ import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import type { AppError } from '@/data/client';
-import { isSupabaseConfigured, db, toAppError } from '@/data/client';
+import { isSupabaseConfigured, db, toAppError, toUserMessage } from '@/data/client';
 import { decideLoadOutcome } from '@/data/load-outcome';
+import type { CongregationChangePayload } from '@/data/realtime';
+import { subscribeToCongregation } from '@/data/realtime';
 import { parseSong } from '@/domain/song';
 import type { Position } from '@/domain/song';
 import { planSubmission } from '@/domain/submission';
@@ -52,6 +54,67 @@ async function openOAuthUrl(url: string | null, redirectTo: string): Promise<Err
   const result = await WebBrowser.openAuthSessionAsync(url, redirectTo);
   if (result.type !== 'success' || !result.url) return new Error('Acesso cancelado.');
   return completeOAuthRedirect(result.url);
+}
+
+// The session queries live outside the component so the initial load and the
+// directed Realtime refreshes share the exact same statements.
+function queryMembership(userId: string) {
+  return db
+    .from('memberships')
+    .select('congregation_id,role,display_name')
+    .eq('user_id', userId)
+    .maybeSingle();
+}
+
+function queryCongregation(congregationId: string) {
+  return db.from('congregations').select('id,name,city').eq('id', congregationId).maybeSingle();
+}
+
+function queryServices(congregationId: string) {
+  return db
+    .from('services')
+    .select('id,service_date,service_type')
+    .eq('congregation_id', congregationId)
+    .order('service_date', { ascending: false })
+    .limit(100);
+}
+
+function queryPerformances(serviceIds: string[]) {
+  return db
+    .from('performances')
+    .select('id,service_id,kind,number,position,ordinal,created_by')
+    .in('service_id', serviceIds)
+    .order('ordinal');
+}
+
+function queryMembers() {
+  return db.rpc('list_members');
+}
+
+function queryRequests(congregationId: string) {
+  return db
+    .from('write_requests')
+    .select('id,user_id,status,requested_role')
+    .eq('congregation_id', congregationId)
+    .eq('status', 'pending');
+}
+
+/**
+ * `performances` has no congregation column, so its channel has no filter.
+ * A change belongs to the congregation when it touches one of its services;
+ * a DELETE payload carries only the primary key by default, and then there is
+ * no safe way to rule the change out.
+ */
+function performanceTouchesServices(
+  payload: CongregationChangePayload,
+  services: readonly ServiceSummary[],
+): boolean {
+  if (payload.table !== 'performances') return true;
+  const serviceIds = new Set(services.map((service) => service.id));
+  const next = payload.new as { service_id?: string | null };
+  const previous = payload.old as { service_id?: string | null };
+  const changed = [next.service_id, previous.service_id].filter((id): id is string => Boolean(id));
+  return changed.length === 0 || changed.some((id) => serviceIds.has(id));
 }
 
 export type Membership = Pick<MemberRow, 'congregation_id' | 'role' | 'display_name'>;
@@ -131,6 +194,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const membershipRef = useRef<MembershipWithCongregation | null>(null);
+  const servicesRef = useRef<ServiceSummary[]>([]);
+
+  useEffect(() => {
+    membershipRef.current = membership;
+  }, [membership]);
+
+  useEffect(() => {
+    servicesRef.current = services;
+  }, [services]);
+
   // A failed load never writes empty collections over what is on screen: it
   // records `loadError` and leaves the previous data and `loadedUserId`
   // untouched. A refresh failure therefore keeps the list and shows the
@@ -139,11 +213,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const activeUserId = targetUserId ?? userId;
     if (!activeUserId) return false;
     const sequence = ++loadSequence.current;
-    const memberResult = await db
-      .from('memberships')
-      .select('congregation_id,role,display_name')
-      .eq('user_id', activeUserId)
-      .maybeSingle();
+    const memberResult = await queryMembership(activeUserId);
     if (sequence !== loadSequence.current) return false;
     if (memberResult.error) {
       setLoadError(toAppError(memberResult.error));
@@ -164,16 +234,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Use the role from the freshly fetched membership, never a stale closure.
     const canManageMembers = capabilities.canManageMembers(freshMember.role);
     const [congregationResult, serviceResult, memberResultList, requestResult] = await Promise.all([
-      db.from('congregations').select('id,name,city').eq('id', freshMember.congregation_id).maybeSingle(),
-      db
-        .from('services')
-        .select('id,service_date,service_type')
-        .eq('congregation_id', freshMember.congregation_id)
-        .order('service_date', { ascending: false })
-        .limit(100),
-      canManageMembers ? db.rpc('list_members') : Promise.resolve({ data: [] as MemberListItem[] }),
+      queryCongregation(freshMember.congregation_id),
+      queryServices(freshMember.congregation_id),
+      canManageMembers ? queryMembers() : Promise.resolve({ data: [] as MemberListItem[] }),
       canManageMembers
-        ? db.from('write_requests').select('id,user_id,status,requested_role').eq('congregation_id', freshMember.congregation_id).eq('status', 'pending')
+        ? queryRequests(freshMember.congregation_id)
         : Promise.resolve({ data: [] as WriteRequestSummary[] }),
     ]);
     if (sequence !== loadSequence.current) return false;
@@ -187,12 +252,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     let performanceRows: PerformanceSummary[] = [];
     if (serviceRows?.length) {
-      const ids = serviceRows.map((service) => service.id);
-      const performanceResult = await db
-        .from('performances')
-        .select('id,service_id,kind,number,position,ordinal,created_by')
-        .in('service_id', ids)
-        .order('ordinal');
+      const performanceResult = await queryPerformances(serviceRows.map((service) => service.id));
       if (sequence !== loadSequence.current) return false;
       if (performanceResult.error) {
         setLoadError(toAppError(performanceResult.error));
@@ -210,6 +270,101 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setLoadedUserId(activeUserId);
     return true;
   }, [userId]);
+
+  const reportRefreshError = useCallback((error: unknown) => {
+    // A directed refresh failure keeps the collection on screen.
+    setMessage(toUserMessage(toAppError(error)));
+  }, []);
+
+  const refreshServices = useCallback(async () => {
+    const congregationId = membershipRef.current?.congregation_id;
+    if (!congregationId) return;
+    const { data, error } = await queryServices(congregationId);
+    if (error) {
+      reportRefreshError(error);
+      return;
+    }
+    setServices((data ?? []) as ServiceSummary[]);
+  }, [reportRefreshError]);
+
+  const refreshPerformances = useCallback(async () => {
+    const congregationId = membershipRef.current?.congregation_id;
+    if (!congregationId) return;
+    // Read the service ids from the database: a `services` event and a
+    // `performances` event can arrive together, and the screen state may
+    // still be the previous list.
+    const serviceResult = await queryServices(congregationId);
+    if (serviceResult.error) {
+      reportRefreshError(serviceResult.error);
+      return;
+    }
+    const serviceIds = (serviceResult.data ?? []).map((service) => service.id);
+    if (serviceIds.length === 0) {
+      setPerformances([]);
+      return;
+    }
+    const { data, error } = await queryPerformances(serviceIds);
+    if (error) {
+      reportRefreshError(error);
+      return;
+    }
+    setPerformances((data ?? []) as PerformanceSummary[]);
+  }, [reportRefreshError]);
+
+  const refreshMembership = useCallback(async () => {
+    if (!userId) return;
+    const { data, error } = await queryMembership(userId);
+    if (error) {
+      reportRefreshError(error);
+      return;
+    }
+    if (!data) {
+      membershipRef.current = null;
+      setMembership(null);
+      setMembers([]);
+      setRequests([]);
+      return;
+    }
+    const fresh = data as Membership;
+    const { data: congregation, error: congregationError } = await queryCongregation(fresh.congregation_id);
+    if (congregationError) reportRefreshError(congregationError);
+    // Keep the name already on screen when only the lookup failed.
+    const congregationName = congregation?.name
+      ?? (congregationError ? membershipRef.current?.congregationName : null)
+      ?? null;
+    const next = { ...fresh, congregationName };
+    // Update the ref before the next collection handler runs: a role change
+    // decides whether members and requests may still be read.
+    membershipRef.current = next;
+    setMembership(next);
+  }, [reportRefreshError, userId]);
+
+  const refreshMembers = useCallback(async () => {
+    if (!capabilities.canManageMembers(membershipRef.current?.role ?? null)) {
+      setMembers([]);
+      return;
+    }
+    const { data, error } = await queryMembers();
+    if (error) {
+      reportRefreshError(error);
+      return;
+    }
+    setMembers((data ?? []) as MemberListItem[]);
+  }, [reportRefreshError]);
+
+  const refreshRequests = useCallback(async () => {
+    const current = membershipRef.current;
+    if (!current || !capabilities.canManageMembers(current.role)) {
+      setRequests([]);
+      return;
+    }
+    const { data, error } = await queryRequests(current.congregation_id);
+    if (error) {
+      reportRefreshError(error);
+      return;
+    }
+    setRequests((data ?? []) as WriteRequestSummary[]);
+  }, [reportRefreshError]);
 
   const retryLoad = useCallback(async () => {
     await load();
@@ -264,14 +419,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const congregationId = membership?.congregation_id;
   useEffect(() => {
     if (!congregationId || !userId) return;
-    const channel = db.channel(`congregation:${congregationId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'performances' }, () => { void load(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'services', filter: `congregation_id=eq.${congregationId}` }, () => { void load(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships', filter: `congregation_id=eq.${congregationId}` }, () => { void load(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'write_requests', filter: `congregation_id=eq.${congregationId}` }, () => { void load(); })
-      .subscribe();
-    return () => { void db.removeChannel(channel); };
-  }, [congregationId, userId, load]);
+    // One channel per congregation, owned by src/data/realtime. Each event
+    // refreshes only the collections the changed table can invalidate.
+    return subscribeToCongregation(congregationId, {
+      services: () => refreshServices(),
+      performances: (payload) => {
+        if (!performanceTouchesServices(payload, servicesRef.current)) return;
+        return refreshPerformances();
+      },
+      membership: () => refreshMembership(),
+      members: () => refreshMembers(),
+      requests: () => refreshRequests(),
+    });
+  }, [
+    congregationId, userId,
+    refreshServices, refreshPerformances, refreshMembership, refreshMembers, refreshRequests,
+  ]);
 
   const run = useCallback(async (action: () => PromiseLike<unknown>, success: string) => {
     setBusy(true);
