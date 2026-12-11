@@ -1,25 +1,18 @@
 import { formatSongCode, positionLabels, positionShortLabels, serviceLabels } from '../domain/song';
-import type { Position, ServiceType, SongKind } from '../domain/song';
+import type { ServiceType } from '../domain/song';
 import { formatDateBR } from '../domain/date';
 import { canWrite, isAdmin } from '../domain/permissions';
 import type { Role } from '../domain/permissions';
+import type { PerformanceRow, ServiceRow, ServiceWithPerformances } from '../domain/service';
 
 /** Shape of a service row needed by the Histórico screen. */
-export type HistoryService = {
-  id: string;
-  service_date: string;
-  service_type: ServiceType;
-};
+export type HistoryService = Pick<ServiceRow, 'id' | 'service_date' | 'service_type'>;
 
 /** Shape of a performance row needed by the Histórico screen. */
-export type HistoryPerformance = {
-  id: string;
-  service_id: string;
-  kind: SongKind;
-  number: number;
-  position: Position;
-  ordinal: number;
-};
+export type HistoryPerformance = Pick<
+  PerformanceRow,
+  'id' | 'service_id' | 'kind' | 'number' | 'position' | 'ordinal'
+>;
 
 export type HistoryServiceFilters = {
   /** `YYYY-MM-DD`; empty, null or undefined means every date. */
@@ -58,10 +51,7 @@ export function filterPerformances(
     .sort((left, right) => left.service_id.localeCompare(right.service_id) || left.ordinal - right.ordinal);
 }
 
-export type HistoryGroup = {
-  service: HistoryService;
-  performances: HistoryPerformance[];
-};
+export type HistoryGroup = ServiceWithPerformances<HistoryService, HistoryPerformance>;
 
 /** `04/12 · Culto Oficial` for a group header. */
 export function formatServiceHeading(

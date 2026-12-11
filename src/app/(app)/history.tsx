@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Text, TextInput } from '@/components/ui/typography';
 import { useSession } from '@/context/session-context';
-import type { Performance } from '@/context/session-context';
+import type { PerformanceRow } from '@/domain/service';
 import type { Position, ServiceType, SongKind } from '@/domain/song';
 import { positionLabels, positions, serviceLabels, serviceTypes, validateSongRange } from '@/domain/song';
 import { formatDateBR } from '@/domain/date';
@@ -27,7 +27,7 @@ import { SelectMenu } from '@/components/launch/select-menu';
 import { SongKindTabs } from '@/components/launch/song-kind-tabs';
 import { Button, IconButton, Notice, Option, Page, TextField, useFocusOutline } from '@/components/kit';
 
-type HistoryTarget = Pick<Performance, 'id' | 'kind' | 'number' | 'position'>;
+type HistoryTarget = Pick<PerformanceRow, 'id' | 'kind' | 'number' | 'position'>;
 
 const serviceTypeFilters = ['all', ...serviceTypes] as const;
 

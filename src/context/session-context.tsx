@@ -6,10 +6,12 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { parseSong } from '@/domain/song';
-import type { Position, ServiceType } from '@/domain/song';
+import type { Position } from '@/domain/song';
 import { invokePerformanceSubmission } from '@/lib/performance-submission';
 import type { PerformanceSubmission } from '@/lib/performance-submission';
 import type { Role } from '@/domain/permissions';
+import type { MemberListItem, MemberRow, WriteRequestSummary } from '@/domain/membership';
+import type { PerformanceSummary, ServiceSummary } from '@/domain/service';
 import { isValidEmail, normalizeEmail } from '@/lib/email-validation';
 
 function authRedirectUrl(): string {
@@ -48,12 +50,8 @@ async function openOAuthUrl(url: string | null, redirectTo: string): Promise<Err
   return completeOAuthRedirect(result.url);
 }
 
-export type Membership = { congregation_id: string; role: Role; display_name: string };
+export type Membership = Pick<MemberRow, 'congregation_id' | 'role' | 'display_name'>;
 export type MembershipWithCongregation = Membership & { congregationName: string | null };
-export type Service = { id: string; service_date: string; service_type: ServiceType };
-export type Performance = { id: string; service_id: string; kind: 'hymn' | 'chorus'; number: number; position: Position; ordinal: number; created_by: string };
-export type Member = { user_id: string; display_name: string; role: Role; identity_confirmed: boolean };
-export type WriteRequest = { id: string; user_id: string; status: string; requested_role: 'write' | 'admin' };
 
 type SessionContextValue = {
   configured: boolean;
@@ -62,10 +60,10 @@ type SessionContextValue = {
   membership: MembershipWithCongregation | null;
   role: Role | null;
   congregationName: string;
-  services: Service[];
-  performances: Performance[];
-  members: Member[];
-  requests: WriteRequest[];
+  services: ServiceSummary[];
+  performances: PerformanceSummary[];
+  members: MemberListItem[];
+  requests: WriteRequestSummary[];
   message: string;
   busy: boolean;
   setMessage: (message: string) => void;
@@ -92,10 +90,10 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [membership, setMembership] = useState<MembershipWithCongregation | null>(null);
-  const [services, setServices] = useState<Service[]>([]);
-  const [performances, setPerformances] = useState<Performance[]>([]);
-  const [members, setMembers] = useState<Member[]>([]);
-  const [requests, setRequests] = useState<WriteRequest[]>([]);
+  const [services, setServices] = useState<ServiceSummary[]>([]);
+  const [performances, setPerformances] = useState<PerformanceSummary[]>([]);
+  const [members, setMembers] = useState<MemberListItem[]>([]);
+  const [requests, setRequests] = useState<WriteRequestSummary[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
@@ -155,17 +153,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         .eq('congregation_id', freshMember.congregation_id)
         .order('service_date', { ascending: false })
         .limit(100),
-      isAdmin ? supabase.rpc('list_members') : Promise.resolve({ data: [] as Member[] }),
+      isAdmin ? supabase.rpc('list_members') : Promise.resolve({ data: [] as MemberListItem[] }),
       isAdmin
         ? supabase.from('write_requests').select('id,user_id,status,requested_role').eq('congregation_id', freshMember.congregation_id).eq('status', 'pending')
-        : Promise.resolve({ data: [] as WriteRequest[] }),
+        : Promise.resolve({ data: [] as WriteRequestSummary[] }),
     ]);
     if (sequence !== loadSequence.current) return;
 
     setMembership({ ...freshMember, congregationName: congregationResult.data?.name ?? null });
-    setServices((serviceResult.data ?? []) as Service[]);
-    setMembers((memberResult.data ?? []) as Member[]);
-    setRequests((requestResult.data ?? []) as WriteRequest[]);
+    setServices((serviceResult.data ?? []) as ServiceSummary[]);
+    setMembers((memberResult.data ?? []) as MemberListItem[]);
+    setRequests((requestResult.data ?? []) as WriteRequestSummary[]);
 
     if (serviceResult.data?.length) {
       const ids = serviceResult.data.map((service) => service.id);
@@ -175,7 +173,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         .in('service_id', ids)
         .order('ordinal');
       if (sequence !== loadSequence.current) return;
-      setPerformances((data ?? []) as Performance[]);
+      setPerformances((data ?? []) as PerformanceSummary[]);
     } else setPerformances([]);
   }, [userId]);
 
