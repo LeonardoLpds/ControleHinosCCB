@@ -55,17 +55,17 @@ export function Keypad({ onKey, disabled = false, okDisabled = false }: KeypadPr
                 onPress={() => onKey(key)}
                 className={[
                   'h-[66px] min-h-11 min-w-11 flex-1 items-center justify-center',
-                  isOk ? 'bg-ink active:opacity-80' : 'active:bg-paperSoft',
+                  isOk ? 'bg-accent active:opacity-80' : 'active:bg-surfaceMuted',
                   keyDisabled ? 'opacity-40' : '',
                 ].join(' ')}
               >
                 <Text
                   className={
                     isOk
-                      ? 'text-[13px] uppercase tracking-[3px] text-paper'
+                      ? 'text-[13px] uppercase tracking-[3px] text-onAccent'
                       : isDelete
-                        ? 'text-[27px] text-inkMuted'
-                        : 'text-[27px] text-ink'
+                        ? 'text-[27px] text-textTertiary'
+                        : 'text-[27px] text-text'
                   }
                   style={
                     isOk

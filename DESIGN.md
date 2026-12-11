@@ -3,7 +3,7 @@ name: Controle de Hinos CCB
 description: Registro de hinos e coros dos cultos de uma Comum Congregação, na identidade monochrome "quadro de hinos".
 colors:
   ink: "#121212"
-  ink-muted: "#858585"
+  ink-muted: "#767676"
   ink-ghost: "#d6d6d6"
   paper: "#ffffff"
   paper-soft: "#f4f4f0"
@@ -82,11 +82,15 @@ Paleta de duas cores com meios-tons de texto: preto tinta sobre papel branco.
 - **Papel** (#FFFFFF): fundo da tela e dos painéis.
 
 ### Neutral
-- **Tinta média** (#858585): labels, valores secundários, itens inativos.
-- **Tinta fantasma** (#D6D6D6): o 000 vazio do display.
+- **Tinta média** (#767676): labels terciários, valores secundários, itens inativos. Passa AA (4.5:1) sobre papel.
+- **Tinta fantasma** (#D6D6D6): o 000 vazio do display e dias fora do mês.
 - **Régua** (#E4E4E4): borda do dropdown e linhas de estrutura. Usar com parcimônia.
 - **Papel suave** (#F4F4F0): hover e pressed de itens claros.
 - **Inverso** (#0B0B0B fundo / #F2F2F0 tinta): tema escuro, implementado e alternável pelo menu.
+
+Os tokens semânticos que implementam esta paleta vivem em `src/global.css`:
+`text`, `textSecondary`, `textTertiary`, `textDisabled`, `bg`, `surface`,
+`surfaceMuted`, `border`, `accent`, `onAccent`.
 
 ### Named Rules
 **A Regra da Tinta Única.** Uma cor de tinta e uma de papel por superfície. Nenhum segundo matiz entra na tela de lançamento, nem em estado de erro: erro se resolve com peso e posição, não com vermelho novo.

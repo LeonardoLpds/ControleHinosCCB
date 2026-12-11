@@ -20,13 +20,13 @@ export function SongKindTabs({ kind, onChange, testIDPrefix = 'song-kind' }: Son
         className="min-h-11 justify-center"
       >
         <Text
-          className={`text-[12px] ${kind === 'hymn' ? 'text-ink' : 'text-inkMuted'}`}
+          className={`text-[12px] ${kind === 'hymn' ? 'text-text' : 'text-textTertiary'}`}
           style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500', letterSpacing: 2 }}
         >
           HINO
         </Text>
       </Pressable>
-      <Text className="text-[10px] text-inkMuted">/</Text>
+      <Text className="text-[10px] text-textTertiary">/</Text>
       <Pressable
         testID={`${testIDPrefix}-chorus`}
         accessibilityRole="button"
@@ -35,7 +35,7 @@ export function SongKindTabs({ kind, onChange, testIDPrefix = 'song-kind' }: Son
         className="min-h-11 justify-center"
       >
         <Text
-          className={`text-[12px] ${kind === 'chorus' ? 'text-ink' : 'text-inkMuted'}`}
+          className={`text-[12px] ${kind === 'chorus' ? 'text-text' : 'text-textTertiary'}`}
           style={{ fontFamily: 'SpaceGrotesk', fontWeight: '500', letterSpacing: 2 }}
         >
           CORO
