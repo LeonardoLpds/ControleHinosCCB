@@ -1,28 +1,68 @@
 # Controle de Hinos CCB
 
-Aplicativo Expo Router para registrar, compartilhar e consultar Hinos e Coros executados em Cultos. O piloto atende Android e web instalável (PWA), com Supabase Auth, Postgres/RLS e Realtime.
+App para registrar, compartilhar e consultar hinos e coros executados nos cultos das Comuns Congregações, em Android e web instalável (PWA).
 
-## Início rápido
+## Como funciona
 
-1. Copie `.env.example` para `.env` e preencha `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` com valores do projeto de desenvolvimento. A chave publishable e a chave `anon` legada são públicas; o app ainda aceita `EXPO_PUBLIC_SUPABASE_ANON_KEY` como alternativa. Nunca use a chave `service_role` no app.
-2. Instale dependências com `npm ci`.
-3. Inicie Android com `npx expo start` e a tecla `a`; inicie web com `npx expo start --web`. Para testar e-mail/callback num Android instalado, use o profile EAS `development`, que mantém um esquema de link estável.
-4. Configure o backend local com Docker e Supabase CLI: `npx supabase start`, `npx supabase db reset`, `npx supabase test db`.
+```mermaid
+flowchart LR
+  Operador[Operador Android ou PWA] --> App[App Expo com expo-router]
+  App --> Regras[Regras puras de domínio]
+  App --> Dados[Acesso a dados]
+  Dados --> Supabase[Supabase: Auth, RPC, Realtime, RLS]
+  Supabase --> Postgres[Postgres]
+```
 
-As migrations e testes estão em `supabase/`. O mapa de provas por área está em [docs/testing.md](docs/testing.md) e a arquitetura em [docs/architecture.md](docs/architecture.md). Os passos para preparar Supabase local/remoto, validar Android/PWA e executar o piloto estão em [docs/PILOT.md](docs/PILOT.md).
+As regras puras ficam em `src/domain` e o acesso a dados em `src/data`. RLS é a autoridade de permissão: a UI nunca decide acesso sozinha, e o cliente usa só a chave pública.
+
+## Estrutura
+
+```
+src/
+  app/         rotas do expo-router; cada rota compõe uma tela
+  features/    hook de tela e caso de uso, um domínio por pasta
+  domain/      regras puras, tipos canônicos e vocabulário
+  data/        repositórios, auth, Realtime e cliente Supabase tipado
+  components/  kit de primitivas e overlays, sem regra de negócio
+```
+
+O mapa completo de pastas está em [AGENTS.md](AGENTS.md).
+
+## Rodando
+
+Pré-requisitos: Node, Docker para o Supabase local e um projeto Supabase.
+
+```sh
+npm ci
+cp .env.example .env    # preencha a URL e a chave publishable do Supabase
+npx expo start          # Android: pressione a
+npx expo start --web    # web/PWA
+```
+
+Para o backend local:
+
+```sh
+npx supabase start
+npx supabase db reset
+```
+
+O `.env` guarda só chaves públicas `EXPO_PUBLIC_*`. Nunca use `service_role` no app.
 
 ## Verificação
 
-```sh
-npm run verify                # typecheck + lint + testes + export web
-npx playwright install chromium
-npm run verify:local-e2e      # Supabase local + pgTAP + Playwright (exige Docker)
-```
+| Comando | O que roda |
+| --- | --- |
+| `npm run verify` | typecheck + lint + testes unitários + export web |
+| `npm run verify:local-e2e` | Supabase local (Docker) + pgTAP + Playwright |
 
-`npm run verify` é o gate local completo. `npm run verify:local-e2e` sobe um Supabase local com Docker, aplica migrations, roda pgTAP e os fluxos Playwright.
+Antes do e2e, instale o navegador com `npx playwright install chromium`. O primeiro gate é o mínimo local; o segundo cobre banco, RLS e fluxos reais.
 
-O workflow do GitHub roda uma aplicação web real contra Supabase local para retry após resposta perdida e gravações concorrentes, além dos testes pgTAP de isolamento e autorização. Pull requests executam apenas os checks, sem secrets e sem deploy. Em push no `main`, a mesma pipeline aplica migrations pendentes no Supabase piloto e publica o site na Vercel, somente depois dos checks. O run `47566560576` confirmou essa ordem: checks, e2e local, dry-run e aplicação da migration, depois deploy de produção na Vercel. A PWA foi instalada e validada no domínio público; a matriz automatizada e os passos manuais que ainda dependem de aparelhos reais e de eventos Realtime entre contas estão em [docs/PILOT.md](docs/PILOT.md). O app suporta Android e web; iOS, sincronização offline e métricas ficam fora do piloto.
+## Documentação
 
-## Build Android do piloto
-
-O workflow manual **Build Android pilot** (`.github/workflows/build-android-pilot.yml`) inicia um build EAS Android com o perfil `pilot`. Ele roda apenas por `workflow_dispatch`, aceita somente a branch `main`, usa o GitHub Environment `pilot` e exige o secret `EXPO_TOKEN` nesse environment. O commit selecionado precisa conter o vínculo do projeto EAS no app config (`owner` e `extra.eas.projectId`); o `main` já tem essas chaves desde o commit `9704ee0`, e um commit sem elas falha na verificação antes do build. Esse vínculo é separado do secret `EXPO_TOKEN`. Para disparar, abra **Actions** → **Build Android pilot** → **Run workflow** na `main`. O job verifica o vínculo EAS, enfileira o build na nuvem e termina sem aguardá-lo; ele não publica em loja, não envia atualização EAS e não roda em push nem em pull request. O run `47567318703` enfileirou o build `ed654ac9-38dc-4a4d-ab10-f0e58fd81a36`, que o proprietário instalou e usou em um aparelho Android. Passos e pré-requisitos completos estão em [docs/PILOT.md](docs/PILOT.md).
+| Doc | Conteúdo |
+| --- | --- |
+| [Arquitetura](docs/architecture.md) | camadas, contratos dos módulos e decisões |
+| [Mapa de provas](docs/testing.md) | o que cada área prova e em que nível |
+| [Piloto](docs/PILOT.md) | deploy, CI/CD, Android e PWA |
+| [Glossário](GLOSSARY.md) | vocabulário do domínio |
+| [ADRs](docs/adr/) | decisões registradas |
