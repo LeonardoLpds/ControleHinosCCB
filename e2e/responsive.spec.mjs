@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { drawerX, uniqueSuffix } from './helpers.mjs';
 
 /**
  * Responsive smoke for the UX V2 layout (#38). At 320, 390, 768 and 1280 every
@@ -14,8 +15,6 @@ const viewports = [
   { width: 768, height: 900 },
   { width: 1280, height: 900 },
 ];
-
-const uniqueSuffix = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 async function expectNoHorizontalOverflow(page, screen) {
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({
@@ -40,11 +39,9 @@ async function createCongregation(page) {
   await expect(page).toHaveURL(/\/launch$/);
 }
 
-const drawerItemX = async (page, testId) => (await page.getByTestId(testId).boundingBox())?.x ?? null;
-
 async function openDrawer(page) {
   await page.getByTestId('open-drawer').click();
-  await expect.poll(async () => (await drawerItemX(page, 'drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
+  await expect.poll(async () => (await drawerX(page, 'drawer-history')) ?? -1).toBeGreaterThanOrEqual(0);
 }
 
 async function navigateFromDrawer(page, testId, { expanded }) {
@@ -97,13 +94,13 @@ for (const viewport of viewports) {
     // Drawer: hidden off-screen on compact/medium until opened, always on the
     // left; permanent from the expanded breakpoint.
     if (!expanded) {
-      await expect.poll(async () => (await drawerItemX(page, 'drawer-history')) ?? 0).toBeLessThan(0);
+      await expect.poll(async () => (await drawerX(page, 'drawer-history')) ?? 0).toBeLessThan(0);
       await openDrawer(page);
     }
-    const drawerX = await drawerItemX(page, 'drawer-history');
-    expect(drawerX).not.toBeNull();
-    expect(drawerX).toBeGreaterThanOrEqual(0);
-    expect(drawerX).toBeLessThan(viewport.width);
+    const drawerLeft = await drawerX(page, 'drawer-history');
+    expect(drawerLeft).not.toBeNull();
+    expect(drawerLeft).toBeGreaterThanOrEqual(0);
+    expect(drawerLeft).toBeLessThan(viewport.width);
     await expectNoHorizontalOverflow(page, 'Drawer aberto');
     if (!expanded) await page.keyboard.press('Escape');
 

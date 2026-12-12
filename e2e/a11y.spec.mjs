@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { enterCongregation, fixtureCongregation, openApp, promoteMember, uniqueSuffix } from './helpers.mjs';
 
 /**
  * Accessibility sweep (Fase 5D) against local Supabase. The shared fixture
@@ -9,27 +9,6 @@ import { expect, test } from '@playwright/test';
  * Only serious and critical axe violations fail this slice; moderate and minor
  * findings are printed for the next one.
  */
-
-const congregationId = 'f1000000-0000-0000-0000-000000000001';
-const fixtureCongregation = 'Comum de Verificação';
-
-const uniqueSuffix = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-
-async function openApp(page) {
-  await page.goto('/');
-  await expect(page.getByTestId('initial-name-input')).toBeVisible();
-}
-
-async function enterCongregation(page, { name, congregation = fixtureCongregation }) {
-  await page.getByTestId('initial-name-input').fill(name);
-  await page.getByTestId('initial-congregation-input').fill(congregation);
-  await page.getByTestId('initial-enter-button').click();
-}
-
-function promoteMember(displayName, role) {
-  execFileSync('npx', ['--yes', 'supabase', 'db', 'query',
-    `update public.memberships set role = '${role}' where congregation_id = '${congregationId}' and display_name = '${displayName}'`], { stdio: 'ignore' });
-}
 
 /** Joins the fixture congregation and optionally promotes the fresh membership. */
 async function joinAs(page, { role = 'read', prefix }) {
