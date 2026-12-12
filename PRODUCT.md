@@ -26,17 +26,17 @@ Registro compartilhado em tempo real por Comum Congregação, com entrada rápid
 - Tipos de culto: Oficial, Reunião de Jovens e Menores, Santa Ceia.
 - Posições litúrgicas: silêncio, hinos 1 a 6, encerramento, extra.
 - Convites de uso único com papel; solicitações de acesso aprovadas por admin.
-- Histórico permite lançar culto retroativo, corrigir e remover.
+- A tela de lançamento aceita data retroativa; o histórico permite consultar, corrigir e remover.
 - Pendências de ensaio mensal ligadas a execuções.
 - Idioma do produto: pt-BR.
 
 ## Capabilities and Constraints
 
 - Piloto atende Android e web (PWA). iOS fica fora do primeiro marco; operação offline e sincronização tardia também.
-- **Hino** é tipo + número validado de 1 a 480; **Coro** é 1 a 6 digitado com prefixo `C`. Não existe catálogo de 486 linhas.
+- **Hino** é tipo + número validado de 1 a 480; **Coro** é 1 a 6, digitado só com o número e exibido com prefixo `C` (`C2`). Não existe catálogo de 486 linhas.
 - Um **Usuário** pertence a uma única Comum Congregação por vez (ADR 0001); a Comum mantém ao menos um admin confirmado; remoções são definitivas (ADR 0005); o primeiro admin é auto-admin sem confirmação prévia de e-mail (ADR 0004).
 - Backend Supabase (Auth, Postgres/RLS, Realtime); Expo Router no app.
-- Anúncios e Ko-fi só depois do piloto; nunca na entrada do culto.
+- Anúncios só depois do piloto; o link de apoio ao Ko-fi fica no menu, nunca na entrada do culto.
 - Decisões ainda abertas: métricas, escopo dos ensaios mensais, detalhes de monetização, convite de múltiplo uso.
 
 ## Brand Commitments
@@ -48,7 +48,7 @@ Identidade visual: monochrome, tipográfica e plana, na direção "quadro de hin
 ## Evidence on Hand
 
 - Documentação real: `README.md`, `GLOSSARY.md`, `docs/PILOT.md`, `docs/architecture.md`, especificação de UX com wireframes (`docs/especifica_o_de_ux_fluxos_e_wireframes_controle_de_hinos_ccb.md`), ADRs 0001, 0004-0010 (0003 substituída pela 0005; 0002 removida).
-- Implementação: rotas em `src/app/`, lógica de domínio testada em `src/lib/`, migrations e testes pgTAP em `supabase/`, e2e Playwright.
+- Implementação: rotas em `src/app/`, regras puras em `src/domain/` (testadas em `src/domain/__tests__/`), acesso a dados em `src/data/`, migrations e testes pgTAP em `supabase/`, e2e Playwright.
 - Sem depoimentos, clientes, benchmarks ou métricas públicas: não fabricar.
 
 ## Product Principles

@@ -21,7 +21,7 @@ Classificação de um **Culto**: Oficial, Reunião de Jovens e Menores, ou Santa
 Item musical do hinário oficial, numerado de 1 a 480.
 
 **Coro**:
-Hino curto composto por um único coro, numerado de 1 a 6 e identificado como **Coro** para distingui-lo dos demais **Hinos**.
+Hino curto composto por um único coro, numerado de 1 a 6 e exibido com prefixo `C` (`C2`) para distingui-lo dos demais **Hinos**.
 _Avoid_: corinho, hino infantil
 
 **Execução**:

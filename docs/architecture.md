@@ -25,7 +25,9 @@ components/kit + components/overlays  apresentação pura, zero negócio
 
 Dependências só descem. `components` nunca importa `data`. `features` nunca chama Supabase direto. `domain` não importa React, `data` nem I/O.
 
-## Árvore de pastas
+## Árvore de pastas (alvo)
+
+Itens que ainda não existem no código são plano, não estado atual. O mapa do que existe hoje está em [AGENTS.md](../AGENTS.md).
 
 ```
 src/
@@ -51,7 +53,7 @@ src/
     members.ts              # membros, papéis, solicitações
     invites.ts
     rehearsal.ts
-    realtime.ts             # um canal por congregação → invalida query keys
+    realtime.ts             # um canal por congregação → invalida coleções afetadas
     query-keys.ts
   components/
     kit/                    # primitivas; um arquivo por primitiva, variantes
@@ -63,15 +65,15 @@ src/
 
 | Module | Interface | Esconde |
 | --- | --- | --- |
-| `domain/song` | `parseSong(kind, digits): Song \| SongError`, `formatSongCode`, `rangeOf(kind)` | faixas 1–480 / 1–6, mensagens, formatação |
-| `domain/service` | `ServiceRow`, `PerformanceRow`, views `ServiceWithPerformances`, `groupByService`, `nextPosition` | junção, ordenação, posição |
+| `domain/song` | `parseSong(value)`, `formatSongCode`, `validateSongRange`, `getNextPosition`, labels de tipo/posição | faixas 1–480 / 1–6, mensagens, formatação |
+| `domain/service` | `ServiceRow`, `PerformanceRow`, `ServiceWithPerformances` | linhas canônicas; agrupamento por Culto fica em `lib/history` |
 | `domain/submission` | `planSubmission(target, executions): SubmissionPlan` | ordinal, idempotência, concorrência |
-| `domain/permissions` | `capabilities(role): { canWrite, canAdmin, canManageMembers }` | a matriz de papéis |
-| `data/client` | `db` tipado, `AppError`, `asResult` | `null`, `PostgrestError`, timeout |
-| `data/*` | `useServices()`, `useMembers()`, …, comandos `submitPerformance`, `removeService`, `markForRehearsal` | RPC, tabela, invalidação, retry |
-| `data/auth` | `useIdentity()`, `completeAuthRedirect(url)` | query/fragment, code/tokens, exchange |
-| `data/realtime` | `useCongregationChannel(congregationId, keys)` | canal, filtro, remoção |
-| `overlays` | `OverlayProvider`, `useOverlay`, `useDismissable` | pilha, Escape, toque-fora, foco |
+| `domain/permissions` | `capabilities`, `initialRoute(role)`, `resolveAccess(role, path)` | a matriz de papéis e a navegação por papel |
+| `data/client` | `db` tipado, `AppError`, `Result`, `runQuery` | `null`, `PostgrestError`, timeout |
+| `data/*` | repositórios por agregado e comandos como `removeService`, `removePerformance`, `markForRehearsal` | RPC, tabela, invalidação, retry |
+| `data/auth` | `parseAuthRedirect(url)`, `completeAuthRedirect(url)` | query/fragment, code/tokens, exchange |
+| `data/realtime` | `subscribeToCongregation(congregationId, handlers)` | canal, filtro, remoção |
+| `overlays` | `overlay-stack` (`push`, `pop`, `top`), `useDismissable` | pilha, Escape, toque-fora, foco |
 | `features/*` | um hook de tela por feature, interface pequena | composição de estado e comandos |
 
 Regra: comando devolve `Result<T, AppError>`. Um mapa `code → mensagem pt-BR` traduz na borda da UI. Tela nunca escreve `try/catch` de domínio.
@@ -125,7 +127,7 @@ Regra: comando devolve `Result<T, AppError>`. Um mapa `code → mensagem pt-BR` 
 | Mutação | `Result` + executor | `try/catch` por ação |
 | Tipos | linha canônica + views | projeção por tela |
 | Overlay | pilha com dono | lógica por chamador |
-| Realtime | invalidação por key | recarga total |
+| Realtime | invalidação por coleção afetada | recarga total |
 | Unicidade de posição | constraint + planejador puro | só cliente |
 | Teste de UI | jsdom + RNTL | só e2e |
 | Tokens | vocabulário semântico único | famílias paralelas |

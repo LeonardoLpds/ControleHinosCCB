@@ -25,11 +25,13 @@ Só declare uma tarefa pronta com a saída de `npm run verify` verde. Rode `veri
 ## Mapa de pastas
 
 - `src/app/` — rotas (Expo Router); cada arquivo é uma tela e `_layout.tsx` define navegadores.
-- `src/components/` — UI reutilizável.
-- `src/context/` — providers React.
-- `src/hooks/` — hooks compartilhados.
+- `src/features/` — hooks de tela e casos de uso por domínio (histórico, lançamento, membros, ensaio).
+- `src/components/` — UI reutilizável (kit, overlays, lançamento, tipografia).
+- `src/context/` — providers React (sessão, tema).
+- `src/hooks/` — hooks de plataforma compartilhados (breakpoints, movimento reduzido, convite).
 - `src/domain/` — regras puras de domínio e testes (`*.test.ts`).
-- `src/lib/` — I/O e helpers de dados.
+- `src/data/` — acesso a dados, Realtime e cliente Supabase tipado (`Result`/`AppError`).
+- `src/lib/` — helpers de dados sem estado (histórico, convites, layout, ensaio).
 - `supabase/` — migrations e testes pgTAP.
 - `docs/testing.md` — mapa de provas por área: nível (unit/db/e2e/manual), arquivo e comando.
 - `docs/architecture.md` — arquitetura-alvo: camadas, contratos dos módulos-núcleo e decisões (ADRs em `docs/adr/`).
