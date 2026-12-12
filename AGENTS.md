@@ -32,6 +32,7 @@ Só declare uma tarefa pronta com a saída de `npm run verify` verde. Rode `veri
 - `src/lib/` — I/O e helpers de dados.
 - `supabase/` — migrations e testes pgTAP.
 - `docs/testing.md` — mapa de provas por área: nível (unit/db/e2e/manual), arquivo e comando.
+- `docs/architecture.md` — arquitetura-alvo: camadas, contratos dos módulos-núcleo e decisões (ADRs em `docs/adr/`).
 - `e2e/` — specs Playwright.
 - `scripts/` — automação de verificação e scaffolding.
 
