@@ -47,7 +47,7 @@ Identidade visual: monochrome, tipográfica e plana, na direção "quadro de hin
 
 ## Evidence on Hand
 
-- Documentação real: `README.md`, `GLOSSARY.md`, `docs/PILOT.md`, especificação de UX com wireframes (`docs/especifica_o_de_ux_fluxos_e_wireframes_controle_de_hinos_ccb.md`), ADRs 0001, 0004 e 0005 (0003 substituída pela 0005; 0002 removida).
+- Documentação real: `README.md`, `GLOSSARY.md`, `docs/PILOT.md`, `docs/architecture.md`, especificação de UX com wireframes (`docs/especifica_o_de_ux_fluxos_e_wireframes_controle_de_hinos_ccb.md`), ADRs 0001, 0004-0010 (0003 substituída pela 0005; 0002 removida).
 - Implementação: rotas em `src/app/`, lógica de domínio testada em `src/lib/`, migrations e testes pgTAP em `supabase/`, e2e Playwright.
 - Sem depoimentos, clientes, benchmarks ou métricas públicas: não fabricar.
 
