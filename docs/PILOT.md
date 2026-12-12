@@ -109,7 +109,7 @@ O `--no-wait` encerra o job depois de enfileirar o build; acompanhe o progresso 
 
 ## PWA
 
-`npm run web:export` gera o site estático em `dist/`, compatível com hospedagem estática HTTPS. Publique a pasta inteira preservando `/manifest.json`, `/sw.js`, os ícones e as rotas de fallback para `index.html`; sirva HTML, JavaScript e service worker com revalidação (sem cache imutável de HTML ou `sw.js`). O workflow `Verify pilot` publica essa pasta em produção depois da verificação e da migration no `main`; consulte a seção de deploy web acima. Para revalidar, abra em Chrome Android, escolha **Instalar app** e confirme a atualização após uma nova versão. O service worker não armazena HTML, chamadas Supabase, autenticação ou dados; ele só permite fallback da manifestação e favicon e assume a versão nova imediatamente. A PWA já foi instalada e validada no domínio Vercel do piloto.
+`npm run web:export` gera o site estático em `dist/`, compatível com hospedagem estática HTTPS. Publique a pasta inteira preservando `/manifest.json`, `/sw.js`, os ícones e as rotas de fallback para `index.html`; sirva HTML, JavaScript e service worker com revalidação (sem cache imutável de HTML ou `sw.js`). O workflow `Verify pilot` publica essa pasta em produção depois da verificação e da migration no `main`; consulte a seção de deploy web acima. Para revalidar, abra em Chrome Android, escolha **Instalar app** e confirme a atualização após uma nova versão. O service worker não armazena HTML, chamadas Supabase, autenticação ou dados; ele só permite fallback do manifesto e favicon e assume a versão nova imediatamente. A PWA já foi instalada e validada no domínio Vercel do piloto.
 
 ## Critérios ainda dependentes do proprietário
 

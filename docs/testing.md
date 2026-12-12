@@ -11,7 +11,7 @@ Onde cada área é provada hoje, em que nível e o que só um humano valida. Bug
 | Acesso a dados | client/erros, Realtime, convites, load outcome, redirect de Auth, coleções afetadas | unit (jsdom, sem backend) | `src/data/__tests__/`; `npm test` |
 | Invariantes do banco/RLS | RLS, papéis, ordinais, convites Admin, recuperação, pedidos de acesso, troca de congregação | db (pgTAP) | `supabase/tests/*.sql`; `npm run verify:local-e2e` |
 | Primitivas do kit | contrato acessível de Button/TextField etc., tipografia, teclado numérico, pilha de overlays | unit (jsdom) | `src/components/*/__tests__/`; `npm test` |
-| Telas/fluxos | entrada, conta, convites, drawer, histórico, membros, Quick Launch, ensaio, retry | e2e | `e2e/flows/*.spec.mjs`; `npm run verify:local-e2e` |
+| Telas/fluxos | entrada, conta, convites, drawer, histórico, membros, lançamento rápido, ensaio, retry | e2e | `e2e/flows/*.spec.mjs`; `npm run verify:local-e2e` |
 | Acessibilidade | axe sem violação serious/critical em telas-chave; navegação só de teclado com foco | e2e | `e2e/a11y.spec.mjs`; `npm run verify:local-e2e` |
 | Responsivo | 320/390/768/1280 sem overflow horizontal, drawer e datepicker | e2e | `e2e/responsive.spec.mjs`; `npm run verify:local-e2e` |
 | Concorrência | duas sessões gravando no mesmo Culto com ordinais únicos; ordem monotônica no banco | e2e + db | `e2e/flows/concurrency.spec.mjs`, `supabase/tests/rls_and_permissions.test.sql`; `npm run verify:local-e2e` |
@@ -24,7 +24,7 @@ Só validação manual, registrada em `docs/PILOT.md`:
 | --- | --- |
 | Realtime entre contas | exige duas contas/dispositivos no projeto hospedado |
 | Aparelho Android físico | build instalado; falta rede móvel, timeout e dois dispositivos |
-| PWA offline/atualização | instalar em Chrome Android e conferir atualização após deploy |
+| PWA atualização | instalação já validada em Chrome Android; falta conferir a atualização após novo deploy (operação offline fica fora do piloto) |
 | SMTP | confirmação de e-mail e links de recuperação dependem do provedor |
 | Loja | build assinado e submissão não existem na pipeline |
 

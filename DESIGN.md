@@ -125,7 +125,7 @@ No PWA/desktop mantém a coluna centrada com largura máxima de 520. O número s
 
 ## Elevation & Depth
 
-Sem elevação. A tela é plana. O único overlay (dropdown) usa borda de 1px, sem sombra. A profundidade é dada pela ordem de leitura, não por sombra.
+Sem elevação. A tela é plana. Overlays (dropdown, sheets, drawer) não usam sombra; o dropdown usa borda de 1px. A profundidade é dada pela ordem de leitura, não por sombra.
 
 ## Shapes
 

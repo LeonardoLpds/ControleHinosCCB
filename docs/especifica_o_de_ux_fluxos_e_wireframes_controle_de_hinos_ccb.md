@@ -1,7 +1,9 @@
 # Especificação de Produto, Fluxos e Wireframes — Controle de Hinos CCB
 
 **Documento:** Product & UX Design Specification  
-**Objetivo:** Servir como fonte única de verdade para a reestruturação visual e de navegação do aplicativo (Web PWA e Mobile Expo), garantindo uma interface minimalista, sem atrito e orientada ao uso real durante os cultos.
+**Objetivo:** Servir como referência de fluxo e histórico de decisão para a interface do aplicativo (Web PWA e Mobile Expo), garantindo uma interface minimalista, sem atrito e orientada ao uso real durante os cultos.
+
+> **Estado:** referência de fluxo, não descrição do app atual. O comportamento vigente está em [`PRODUCT.md`](../PRODUCT.md), [`DESIGN.md`](../DESIGN.md) e no código; quando este documento divergir, vale o código.
 
 > **Referência visual vs. referência de fluxo:** o [`wireframe.png`](./wireframe.png) é a referência visual (layout, rótulos e hierarquia). Este documento é a referência de fluxo (navegação, regras e estados). Se um wireframe em texto abaixo divergir do PNG, siga o PNG para a aparência e mantenha as regras de fluxo descritas aqui.
 
@@ -16,7 +18,7 @@
 3. **Autenticação Anônima em Duas Camadas (Zero Atrito):**
    * **Anônimo sem E-mail:** Utilizado quando o usuário entra em uma comum já existente. Executa `signInAnonymously()` silenciosamente e salva apenas o `display_name` e a `congregation_id`.
    * **Anônimo com E-mail:** Utilizado quando o usuário cria uma nova comum (assumindo papel `admin`). Executa `signInAnonymously()` silenciosamente e persiste o `email` informado diretamente na tabela `memberships` (sem exigir senha, link mágico ou e-mail de confirmação).
-   * **Upgrade de Conta (Opcional):** A qualquer momento, pelo menu lateral, ambos os perfis podem acessar a tela de *Finalizar / Vincular Conta* para atrelar Google, Apple ou definir e-mail/senha oficiais no Auth, preservando o `user_id` e todo o histórico.
+   * **Upgrade de Conta (Opcional):** A qualquer momento, pelo menu lateral, ambos os perfis podem acessar o fluxo de conta para atrelar Google ou definir e-mail/senha oficiais no Auth, preservando o `user_id` e todo o histórico.
 4. **Menu Hambúrguer Centralizado:** Todas as telas secundárias (Histórico, Ensaio Mensal, Analítica, Convites/Solicitações, Vincular Conta e Sair da Comum) ficam organizadas atrás de um menu lateral (`Drawer`), mantendo o cabeçalho das telas limpo.
 
 ---
@@ -162,12 +164,15 @@ Tela limpa de foco único para registro durante o culto. **Usuários `leitura` n
 |                                       |
 |   Culto Oficial ⌄   06/12/2026 📅     |
 |   Posição S ⌄                         |
-|   +---------+-----------------+---+   |
-|   | Hino  v | 000             |OK |   |
-|   +---------+-----------------+---+   |
-|                        Ensaio · 157   | <- N = último hino; oculto se não houver hino no dia
 |                                       |
+|            HINO / CORO                |
+|                000                    |
 |                                       |
+|   [1] [2] [3]                         |
+|   [4] [5] [6]                         |
+|   [7] [8] [9]                         |
+|   [⌫] [0] [OK]                        |
+|                  MARCAR PARA ENSAIAR › | <- oculto se não houver hino no dia
 +---------------------------------------+
 ```
 
@@ -179,13 +184,13 @@ Tela limpa de foco único para registro durante o culto. **Usuários `leitura` n
   3. **Etiqueta de Posição (`Posição S ⌄`):**
      * Exibe o próximo slot automático da sequência (`S` → `1` → `2` → `3` → `4` → `5` → `6` → `E` → `Extra`).
      * Ao tocar na etiqueta, abre um seletor rápido para pular uma posição (ex: hino suprimido) ou corrigir um slot específico. Os próximos lançamentos seguem a partir da posição escolhida.
-  4. **Bloco Único de Entrada (`[Prefixo Dropdown] + [Input Number] + [Botão OK]`):**
-     * **Dropdown de Prefixo:** Alterna entre `Hino` (valida números de `1` a `480`) e `Coro` (valida números de `1` a `6`).
-     * **Input Number:** Tipo numérico (`keyboardType="number-pad"` / `inputMode="numeric"`), garantindo que o teclado numérico abra automaticamente no celular. Foco contínuo.
-     * **Botão `OK`:** Valida o intervalo (`1-480` ou `1-6`), salva o hino no culto da data/tipo selecionados, limpa o campo e avança a posição para o próximo slot.
-  5. **Rótulo Contextual Pós-Execução (`Ensaio · N`):**
-     * **Regra de Exibição:** Fica oculto se ainda não houver nenhum hino lançado no culto do dia. Assim que o primeiro hino é confirmado (ex: `157`), aparece alinhado à direita, logo abaixo do campo, exibindo o código do **último hino registrado** como `Ensaio · 157` — sem colchetes e com apenas o número em negrito.
-     * **Interação:** Como o encarregado só percebe falhas técnicas *depois* que a orquestra toca o hino, basta tocar nesse rótulo antes de digitar o próximo. Abre-se um *Bottom-Sheet* com campo de motivo (ex: *"Andamento lento na 2ª estrofe"*) e botão `Salvar`.
+  4. **Bloco de Entrada (`[Abas HINO/CORO] + [Display] + [Teclado embutido]`):**
+     * **Abas de Prefixo:** Alternam entre `HINO` (valida números de `1` a `480`) e `CORO` (valida números de `1` a `6`).
+     * **Display numérico:** mostrador de 3 dígitos. O campo real é acessível, mas o teclado do aparelho nunca abre (`inputMode="none"`, `showSoftInputOnFocus={false}`); a digitação usa o teclado numérico da tela.
+     * **Botão `OK`:** Valida o intervalo (`1-480` ou `1-6`), salva o hino no culto da data/tipo selecionados após a confirmação do servidor, limpa o campo e avança a posição para o próximo slot. Falha de rede mantém o rascunho e permite tentar de novo.
+  5. **Atalho de Ensaio (`MARCAR PARA ENSAIAR ›`):**
+     * **Regra de Exibição:** Fica oculto se ainda não houver nenhum hino lançado no culto do dia. Assim que o primeiro hino é confirmado, aparece no rodapé; o *Bottom-Sheet* abre com o título `Ensaio · N` do **último hino registrado**.
+     * **Interação:** Como o encarregado só percebe falhas técnicas *depois* que a orquestra toca o hino, basta tocar nesse atalho antes de digitar o próximo. Abre-se um *Bottom-Sheet* com campo de motivo (ex: *"Andamento lento na 2ª estrofe"*) e botão `Salvar`.
 
 ---
 
@@ -204,6 +209,7 @@ Ao tocar no ícone `☰` (disponível tanto na Tela Principal para `escrita`/`ad
 |  📊  Analítica (Em breve)     |
 +-------------------------------+
 |  🎟️  Gerar Convite            | <- Exibido apenas se papel == 'admin'
+|  👥  Gerenciar Membros        | <- Exibido apenas se papel == 'admin'
 |  🙋  Solicitar Acesso         | <- Exibido apenas se papel != 'admin'
 +-------------------------------+
 |  🔗  Vincular Conta           | <- "Criar Conta" (se sem e-mail) ou "Vincular Conta"
@@ -219,9 +225,9 @@ Ao tocar no ícone `☰` (disponível tanto na Tela Principal para `escrita`/`ad
   * Ao tocar em uma das opções, gera o token de uso único no banco, copia o link/código automaticamente para a área de transferência (`Clipboard`) e aciona a folha nativa de compartilhamento (`Share API`) do celular (WhatsApp, etc.).
 * **Bottom-Sheet: Solicitar Acesso (`leitura` ou `escrita`):**
   * Abre perguntando qual nível o irmão deseja solicitar: **`Escrita`** (se for leitura) ou **`Admin`**.
-  * Ao confirmar, registra a solicitação no banco e dispara notificação/e-mail aos administradores da comum (preparado para aprovação futura direto pelo app).
+  * Ao confirmar, registra a solicitação no banco; administradores aprovam ou recusam em **Gerenciar Membros e Solicitações**.
 * **Item `Criar Conta` / `Vincular Conta`:**
-  * Se o usuário for anônimo sem e-mail, o texto exibe `Criar Conta`; se já tiver e-mail, exibe `Vincular Conta`. Ambos levam à mesma tela de finalização de cadastro (onde pode informar/alterar e-mail, vincular conta Google/Social ou definir uma senha).
+  * Se o usuário for anônimo sem e-mail, o texto exibe `Criar Conta`; se já tiver e-mail, exibe `Vincular Conta`. Ambos levam ao mesmo fluxo de conta (informar/alterar e-mail, vincular conta Google ou definir uma senha).
 
 ---
 
@@ -246,14 +252,12 @@ Ao tocar no ícone `☰` (disponível tanto na Tela Principal para `escrita`/`ad
 |  +---------------------------------+  |
 |                                       |
 |  +---------------------------------+  |
-|  |     [ Banner AdSense / AdMob ]  |  | <- Publicidade apenas em telas secundárias
-|  +---------------------------------+  |
 +---------------------------------------+
 ```
 
 * **Filtros:**
   * **Data:** é um *datepicker* (`DateField`), não um campo de texto livre. Permite filtrar um dia exato e limpar o filtro para voltar à lista completa.
-  * **Tipo de culto:** chips para `Culto Oficial`, `Reunião de Jovens e Menores` e `Santa Ceia`.
+  * **Tipo de culto:** filtros de texto para `Culto Oficial`, `Reunião de Jovens e Menores` e `Santa Ceia` (sem anúncios no piloto).
 * **Funcionalidades:**
   * Para perfil **`leitura`**: Visualização em tempo real dos hinos lançados no culto atual e nos cultos anteriores.
   * Para perfis **`escrita` / `admin`**: Além de visualizar, ao abrir um culto passado ou do dia, pode editar posições, excluir hinos e **marcar qualquer hino histórico para ensaio**.
@@ -270,21 +274,21 @@ sequenceDiagram
 
     Note over UI: Culto Oficial · 06/12/2026<br/>Posição S (Silêncio)
     M->>UI: Seleciona [Hino], digita "157" e toca em [OK]
-    UI->>DB: INSERT culto_hinos (hino: H-157, pos: S)
+    UI->>DB: append_performance (hino: 157, pos: S)
     DB-->>UI: Sucesso
-    UI->>UI: Limpa campo, avança para "Posição 1"<br/>Exibe rótulo: "Ensaio · 157"
+    UI->>UI: Limpa campo, avança para "Posição 1"<br/>Habilita "MARCAR PARA ENSAIAR"
 
     Note over M: Orquestra toca o Hino 157.<br/>Encarregado nota andamento lento.
 
-    M->>UI: Toca em "Ensaio · 157"
+    M->>UI: Toca em "MARCAR PARA ENSAIAR"
     UI-->>M: Abre Bottom-Sheet (Motivo)
     M->>UI: Digita "Andamento muito lento" e salva
-    UI->>DB: INSERT ensaio_pendentes (hino: H-157, motivo)
+    UI->>DB: mark_for_rehearsal (hino: 157, motivo)
     DB-->>UI: Salvo na lista de Ensaio Mensal
 
     M->>UI: Digita próximo hino "434" e toca em [OK]
-    UI->>DB: INSERT culto_hinos (hino: H-434, pos: 1)
-    UI->>UI: Avança para "Posição 2"<br/>Atualiza rótulo para: "Ensaio · 434"
+    UI->>DB: append_performance (hino: 434, pos: 1)
+    UI->>UI: Avança para "Posição 2"<br/>Atalho de ensaio aponta para 434
 ```
 
 ---
@@ -295,9 +299,9 @@ sequenceDiagram
 | :--- | :--- | :--- | :--- |
 | **UC-01** | **Entrada Rápida em Comum Existente** | Irmão (Novo no App) | 1. Informa Nome e digita "Cohab".<br>2. Seleciona "Cohab Raposo Tavares" no autocomplete.<br>3. Toca em `Entrar`.<br>4. Sistema autentica anonimamente sem e-mail como `leitura` e abre direto na **Tela de Histórico**. |
 | **UC-02** | **Fundação de Nova Comum (Auto-Admin)** | Encarregado / Músico | 1. Informa Nome e digita nome de comum inexistente.<br>2. Toca em `Entrar` e cai na tela *Nova Congregação*.<br>3. Digita apenas o e-mail e toca em `Entrar`.<br>4. Sistema cria comum, atribui `admin` ao usuário sem confirmação de e-mail e abre a **Tela Principal**. |
-| **UC-03** | **Lançamento Sequencial com Dropdown** | `escrita` / `admin` | 1. Na Tela Principal, escolhe `Coro` no dropdown.<br>2. Tenta digitar `8` → sistema bloqueia pois `Coro` aceita apenas `1` a `6`.<br>3. Digita `2` e toca em `OK`.<br>4. Salva `C-02` na posição atual, limpa input e avança posição. |
+| **UC-03** | **Lançamento Sequencial com Abas** | `escrita` / `admin` | 1. Na Tela Principal, escolhe `CORO` nas abas.<br>2. Tenta digitar `8` → sistema bloqueia pois `Coro` aceita apenas `1` a `6`.<br>3. Digita `2` e toca em `OK`.<br>4. Salva `C2` na posição atual, limpa o input e avança posição. |
 | **UC-04** | **Alteração de Tipo de Culto e Data** | `escrita` / `admin` | 1. Toca em `Culto Oficial ⌄` → escolhe `Santa Ceia`.<br>2. Toca na data → escolhe domingo passado.<br>3. Lançamentos seguintes passam a gravar no culto retroativo de Santa Ceia. |
-| **UC-05** | **Marcar Hino Anterior para Ensaio** | `escrita` / `admin` | 1. Após lançar o hino `157`, toca no rótulo `Ensaio · 157`.<br>2. Informa o motivo no bottom-sheet e salva.<br>3. O hino aparece pendente na tela **Ensaio Mensal** acessível via menu hambúrguer. |
+| **UC-05** | **Marcar Hino Anterior para Ensaio** | `escrita` / `admin` | 1. Após lançar o hino `157`, toca em `MARCAR PARA ENSAIAR`.<br>2. Informa o motivo no bottom-sheet e salva.<br>3. O hino aparece pendente na tela **Ensaio Mensal** acessível via menu hambúrguer. |
 | **UC-06** | **Compartilhar Convite de Uso Único** | `admin` | 1. Abre menu hambúrguer → toca em `Gerar Convite`.<br>2. Escolhe `Escrita` no bottom-sheet.<br>3. Código único é gerado, copiado para área de transferência e abre o menu de compartilhamento nativo. |
-| **UC-07** | **Solicitar Permissão de Acesso** | `leitura` / `escrita` | 1. Abre menu hambúrguer → toca em `Solicitar Acesso`.<br>2. Escolhe `Escrita` ou `Admin`.<br>3. Sistema registra pedido e notifica administradores da comum. |
+| **UC-07** | **Solicitar Permissão de Acesso** | `leitura` / `escrita` | 1. Abre menu hambúrguer → toca em `Solicitar Acesso`.<br>2. Escolhe `Escrita` ou `Admin`.<br>3. Sistema registra o pedido; administradores aprovam ou recusam em **Gerenciar Membros e Solicitações**. |
 | **UC-08** | **Finalizar / Vincular Conta** | Qualquer Usuário | 1. Abre menu hambúrguer → toca em `Criar Conta` (ou `Vincular Conta`).<br>2. Vincula conta Google ou define senha para o e-mail.<br>3. Mantém o mesmo `user_id`, comum e permissões sem perda de dados. |

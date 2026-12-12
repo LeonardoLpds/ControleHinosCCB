@@ -9,18 +9,17 @@ Aplicativo Expo Router para registrar, compartilhar e consultar Hinos e Coros ex
 3. Inicie Android com `npx expo start` e a tecla `a`; inicie web com `npx expo start --web`. Para testar e-mail/callback num Android instalado, use o profile EAS `development`, que mantém um esquema de link estável.
 4. Configure o backend local com Docker e Supabase CLI: `npx supabase start`, `npx supabase db reset`, `npx supabase test db`.
 
-As migrations e testes estão em `supabase/`. Os passos para preparar Supabase local/remoto, validar Android/PWA e executar o piloto estão em [docs/PILOT.md](docs/PILOT.md).
+As migrations e testes estão em `supabase/`. O mapa de provas por área está em [docs/testing.md](docs/testing.md) e a arquitetura em [docs/architecture.md](docs/architecture.md). Os passos para preparar Supabase local/remoto, validar Android/PWA e executar o piloto estão em [docs/PILOT.md](docs/PILOT.md).
 
 ## Verificação
 
 ```sh
-npm test
-npm run typecheck
-npx expo lint
-npm run web:export
+npm run verify                # typecheck + lint + testes + export web
 npx playwright install chromium
-npm run verify:local-e2e
+npm run verify:local-e2e      # Supabase local + pgTAP + Playwright (exige Docker)
 ```
+
+`npm run verify` é o gate local completo. `npm run verify:local-e2e` sobe um Supabase local com Docker, aplica migrations, roda pgTAP e os fluxos Playwright.
 
 O workflow do GitHub roda uma aplicação web real contra Supabase local para retry após resposta perdida e gravações concorrentes, além dos testes pgTAP de isolamento e autorização. Pull requests executam apenas os checks, sem secrets e sem deploy. Em push no `main`, a mesma pipeline aplica migrations pendentes no Supabase piloto e publica o site na Vercel, somente depois dos checks. O run `47566560576` confirmou essa ordem: checks, e2e local, dry-run e aplicação da migration, depois deploy de produção na Vercel. A PWA foi instalada e validada no domínio público; a matriz automatizada e os passos manuais que ainda dependem de aparelhos reais e de eventos Realtime entre contas estão em [docs/PILOT.md](docs/PILOT.md). O app suporta Android e web; iOS, sincronização offline e métricas ficam fora do piloto.
 
