@@ -31,6 +31,7 @@ Só declare uma tarefa pronta com a saída de `npm run verify` verde. Rode `veri
 - `src/domain/` — regras puras de domínio e testes (`*.test.ts`).
 - `src/lib/` — I/O e helpers de dados.
 - `supabase/` — migrations e testes pgTAP.
+- `docs/testing.md` — mapa de provas por área: nível (unit/db/e2e/manual), arquivo e comando.
 - `e2e/` — specs Playwright.
 - `scripts/` — automação de verificação e scaffolding.
 
